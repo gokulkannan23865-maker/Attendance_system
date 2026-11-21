@@ -22,7 +22,28 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const isMatch = await bcrypt.compare(password, admin.password);
+    let isMatch = false;
+    // Check both bcrypt hash and plain text fallback (if set manually in Supabase table editor)
+    if (admin.password === password) {
+      isMatch = true;
+      // Upgrade plain text to secure bcrypt hash in background
+      try {
+        const salt = await bcrypt.genSalt(10);
+        const hashedPassword = await bcrypt.hash(password, salt);
+        const supabase = (await import('../config/supabase.js')).getSupabase();
+        if (supabase) {
+          await supabase.from('admins').update({ password: hashedPassword }).eq('id', admin.id);
+        }
+      } catch (err) {
+        console.warn('Password re-hash warning:', err.message);
+      }
+    } else if (
+      admin.password &&
+      (admin.password.startsWith('$2a$') || admin.password.startsWith('$2b$') || admin.password.startsWith('$2y$'))
+    ) {
+      isMatch = await bcrypt.compare(password, admin.password);
+    }
+
     if (!isMatch) {
       return res.status(401).json({
         success: false,

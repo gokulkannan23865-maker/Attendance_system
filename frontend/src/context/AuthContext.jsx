@@ -44,7 +44,14 @@ export const AuthProvider = ({ children }) => {
         return { success: true };
       }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid email or password.';
+      let msg = err.response?.data?.message;
+      if (!msg) {
+        if (!err.response || err.code === 'ERR_NETWORK' || err.message === 'Network Error') {
+          msg = 'Cannot connect to backend server. Please ensure backend is running on port 5000.';
+        } else {
+          msg = 'Invalid email or password.';
+        }
+      }
       toast.error(msg);
       return { success: false, error: msg };
     }

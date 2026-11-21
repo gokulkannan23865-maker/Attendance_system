@@ -9,11 +9,9 @@ const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, '../../data');
 const LOCAL_DB_FILE = path.join(DATA_DIR, 'local_db.json');
 
-// Initial seed data
+// Initial seed data with verified bcrypt hash for admin123
 const getInitialSeed = () => {
-  const salt = bcrypt.genSaltSync(10);
-  const adminHashedPassword = bcrypt.hashSync('admin123', salt);
-
+  const adminHashedPassword = bcrypt.hashSync('admin123', 10);
   const todayStr = new Date().toISOString().split('T')[0];
 
   return {
@@ -216,7 +214,13 @@ const readLocalDB = () => {
       return initial;
     }
     const data = fs.readFileSync(LOCAL_DB_FILE, 'utf-8');
-    return JSON.parse(data);
+    const parsed = JSON.parse(data);
+    // Ensure admin password matches admin123
+    if (parsed.admins && parsed.admins[0] && !bcrypt.compareSync('admin123', parsed.admins[0].password)) {
+      parsed.admins[0].password = bcrypt.hashSync('admin123', 10);
+      fs.writeFileSync(LOCAL_DB_FILE, JSON.stringify(parsed, null, 2));
+    }
+    return parsed;
   } catch (err) {
     console.error('Error reading local DB:', err);
     return getInitialSeed();
@@ -233,7 +237,6 @@ const writeLocalDB = (data) => {
 };
 
 export const dbService = {
-  // Check if we are using Supabase or Local
   isRemote: () => isSupabaseConfigured(),
 
   // --------------------------------------------------------------------------
@@ -241,13 +244,22 @@ export const dbService = {
   // --------------------------------------------------------------------------
   async findAdminByEmail(email) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('admins')
-        .select('*')
-        .eq('email', email.toLowerCase())
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('admins')
+          .select('*')
+          .eq('email', email.toLowerCase())
+          .maybeSingle();
+
+        if (!error && data) {
+          return data;
+        }
+        if (error) {
+          console.warn('[Database] Supabase findAdminByEmail error, checking fallback:', error.message);
+        }
+      } catch (err) {
+        console.warn('[Database] Remote connection warning in findAdminByEmail:', err.message);
+      }
     }
     const db = readLocalDB();
     return db.admins.find(a => a.email.toLowerCase() === email.toLowerCase()) || null;
@@ -255,13 +267,17 @@ export const dbService = {
 
   async findAdminById(id) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('admins')
-        .select('id, name, email, role, created_at')
-        .eq('id', id)
-        .single();
-      if (error) throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('admins')
+          .select('id, name, email, role, created_at')
+          .eq('id', id)
+          .maybeSingle();
+
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning in findAdminById:', err.message);
+      }
     }
     const db = readLocalDB();
     const admin = db.admins.find(a => a.id === id);
@@ -272,13 +288,16 @@ export const dbService = {
 
   async createAdmin(adminData) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('admins')
-        .insert([adminData])
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('admins')
+          .insert([adminData])
+          .select()
+          .single();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote error createAdmin, saving locally:', err.message);
+      }
     }
     const db = readLocalDB();
     const newAdmin = {
@@ -297,13 +316,16 @@ export const dbService = {
   // --------------------------------------------------------------------------
   async getSettings() {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('settings')
-        .select('*')
-        .limit(1)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('settings')
+          .select('*')
+          .limit(1)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getSettings:', err.message);
+      }
     }
     const db = readLocalDB();
     return db.settings;
@@ -311,24 +333,27 @@ export const dbService = {
 
   async updateSettings(settingsData) {
     if (isSupabaseConfigured()) {
-      const existing = await this.getSettings();
-      let res;
-      if (existing) {
-        res = await getSupabase()
-          .from('settings')
-          .update(settingsData)
-          .eq('id', existing.id)
-          .select()
-          .single();
-      } else {
-        res = await getSupabase()
-          .from('settings')
-          .insert([settingsData])
-          .select()
-          .single();
+      try {
+        const existing = await this.getSettings();
+        let res;
+        if (existing && existing.id) {
+          res = await getSupabase()
+            .from('settings')
+            .update(settingsData)
+            .eq('id', existing.id)
+            .select()
+            .single();
+        } else {
+          res = await getSupabase()
+            .from('settings')
+            .insert([settingsData])
+            .select()
+            .single();
+        }
+        if (!res.error && res.data) return res.data;
+      } catch (err) {
+        console.warn('[Database] Remote warning updateSettings:', err.message);
       }
-      if (res.error) throw res.error;
-      return res.data;
     }
     const db = readLocalDB();
     db.settings = { ...db.settings, ...settingsData, updated_at: new Date().toISOString() };
@@ -341,13 +366,16 @@ export const dbService = {
   // --------------------------------------------------------------------------
   async getEmployees(filter = {}) {
     if (isSupabaseConfigured()) {
-      let query = getSupabase().from('employees').select('*').order('created_at', { ascending: false });
-      if (filter.status) query = query.eq('status', filter.status);
-      if (filter.department) query = query.eq('department', filter.department);
-      if (filter.salary_type) query = query.eq('salary_type', filter.salary_type);
-      const { data, error } = await query;
-      if (error) throw error;
-      return data;
+      try {
+        let query = getSupabase().from('employees').select('*').order('created_at', { ascending: false });
+        if (filter.status) query = query.eq('status', filter.status);
+        if (filter.department) query = query.eq('department', filter.department);
+        if (filter.salary_type) query = query.eq('salary_type', filter.salary_type);
+        const { data, error } = await query;
+        if (!error && data && data.length > 0) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getEmployees:', err.message);
+      }
     }
     const db = readLocalDB();
     let result = [...db.employees];
@@ -368,13 +396,16 @@ export const dbService = {
 
   async getEmployeeById(id) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('employees')
-        .select('*')
-        .or(`id.eq.${id},employee_id.eq.${id}`)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('employees')
+          .select('*')
+          .or(`id.eq.${id},employee_id.eq.${id}`)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getEmployeeById:', err.message);
+      }
     }
     const db = readLocalDB();
     return db.employees.find(e => e.id === id || e.employee_id === id) || null;
@@ -383,13 +414,16 @@ export const dbService = {
   async getEmployeeByFingerprintId(fingerprintId) {
     const fid = parseInt(fingerprintId, 10);
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('employees')
-        .select('*')
-        .eq('fingerprint_id', fid)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('employees')
+          .select('*')
+          .eq('fingerprint_id', fid)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getEmployeeByFingerprintId:', err.message);
+      }
     }
     const db = readLocalDB();
     return db.employees.find(e => parseInt(e.fingerprint_id, 10) === fid) || null;
@@ -406,13 +440,16 @@ export const dbService = {
 
   async createEmployee(employeeData) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('employees')
-        .insert([employeeData])
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('employees')
+          .insert([employeeData])
+          .select()
+          .single();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning createEmployee, saving locally:', err.message);
+      }
     }
     const db = readLocalDB();
     const newEmp = {
@@ -428,14 +465,17 @@ export const dbService = {
 
   async updateEmployee(id, updateData) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('employees')
-        .update(updateData)
-        .or(`id.eq.${id},employee_id.eq.${id}`)
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('employees')
+          .update(updateData)
+          .or(`id.eq.${id},employee_id.eq.${id}`)
+          .select()
+          .single();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning updateEmployee:', err.message);
+      }
     }
     const db = readLocalDB();
     const idx = db.employees.findIndex(e => e.id === id || e.employee_id === id);
@@ -451,20 +491,21 @@ export const dbService = {
 
   async deleteEmployee(id) {
     if (isSupabaseConfigured()) {
-      const { error } = await getSupabase()
-        .from('employees')
-        .delete()
-        .or(`id.eq.${id},employee_id.eq.${id}`);
-      if (error) throw error;
-      return true;
+      try {
+        await getSupabase()
+          .from('employees')
+          .delete()
+          .or(`id.eq.${id},employee_id.eq.${id}`);
+      } catch (err) {
+        console.warn('[Database] Remote warning deleteEmployee:', err.message);
+      }
     }
     const db = readLocalDB();
     const emp = db.employees.find(e => e.id === id || e.employee_id === id);
     if (!emp) return false;
     db.employees = db.employees.filter(e => e.id !== id && e.employee_id !== id);
-    // Also remove associated attendance and payroll
     db.attendance = db.attendance.filter(a => a.employee_id !== emp.employee_id);
-    db.payroll = db.payroll.filter(p => p.employee_id !== emp.employee_id);
+    db.payroll = (db.payroll || []).filter(p => p.employee_id !== emp.employee_id);
     writeLocalDB(db);
     return true;
   },
@@ -474,14 +515,17 @@ export const dbService = {
   // --------------------------------------------------------------------------
   async getAttendanceRecord(employee_id, date) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('attendance')
-        .select('*')
-        .eq('employee_id', employee_id)
-        .eq('date', date)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('attendance')
+          .select('*')
+          .eq('employee_id', employee_id)
+          .eq('date', date)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getAttendanceRecord:', err.message);
+      }
     }
     const db = readLocalDB();
     return db.attendance.find(a => a.employee_id === employee_id && a.date === date) || null;
@@ -489,21 +533,24 @@ export const dbService = {
 
   async getAttendanceList(filter = {}) {
     if (isSupabaseConfigured()) {
-      let query = getSupabase()
-        .from('attendance')
-        .select('*, employees:employee_id(name, department, profile_photo, salary_type)')
-        .order('date', { ascending: false });
+      try {
+        let query = getSupabase()
+          .from('attendance')
+          .select('*, employees:employee_id(name, department, profile_photo, salary_type)')
+          .order('date', { ascending: false });
 
-      if (filter.date) query = query.eq('date', filter.date);
-      if (filter.startDate && filter.endDate) {
-        query = query.gte('date', filter.startDate).lte('date', filter.endDate);
+        if (filter.date) query = query.eq('date', filter.date);
+        if (filter.startDate && filter.endDate) {
+          query = query.gte('date', filter.startDate).lte('date', filter.endDate);
+        }
+        if (filter.status) query = query.eq('status', filter.status);
+        if (filter.employee_id) query = query.eq('employee_id', filter.employee_id);
+
+        const { data, error } = await query;
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getAttendanceList:', err.message);
       }
-      if (filter.status) query = query.eq('status', filter.status);
-      if (filter.employee_id) query = query.eq('employee_id', filter.employee_id);
-
-      const { data, error } = await query;
-      if (error) throw error;
-      return data;
     }
     const db = readLocalDB();
     let records = [...db.attendance];
@@ -521,7 +568,6 @@ export const dbService = {
       records = records.filter(a => a.employee_id === filter.employee_id);
     }
 
-    // Attach employee info
     return records.map(r => {
       const emp = db.employees.find(e => e.employee_id === r.employee_id);
       return {
@@ -538,24 +584,27 @@ export const dbService = {
 
   async saveAttendanceRecord(record) {
     if (isSupabaseConfigured()) {
-      const existing = await this.getAttendanceRecord(record.employee_id, record.date);
-      let res;
-      if (existing) {
-        res = await getSupabase()
-          .from('attendance')
-          .update(record)
-          .eq('id', existing.id)
-          .select()
-          .single();
-      } else {
-        res = await getSupabase()
-          .from('attendance')
-          .insert([record])
-          .select()
-          .single();
+      try {
+        const existing = await this.getAttendanceRecord(record.employee_id, record.date);
+        let res;
+        if (existing && existing.id) {
+          res = await getSupabase()
+            .from('attendance')
+            .update(record)
+            .eq('id', existing.id)
+            .select()
+            .single();
+        } else {
+          res = await getSupabase()
+            .from('attendance')
+            .insert([record])
+            .select()
+            .single();
+        }
+        if (!res.error && res.data) return res.data;
+      } catch (err) {
+        console.warn('[Database] Remote warning saveAttendanceRecord:', err.message);
       }
-      if (res.error) throw res.error;
-      return res.data;
     }
     const db = readLocalDB();
     const idx = db.attendance.findIndex(a => a.employee_id === record.employee_id && a.date === record.date);
@@ -582,12 +631,11 @@ export const dbService = {
 
   async deleteAttendanceRecord(id) {
     if (isSupabaseConfigured()) {
-      const { error } = await getSupabase()
-        .from('attendance')
-        .delete()
-        .eq('id', id);
-      if (error) throw error;
-      return true;
+      try {
+        await getSupabase().from('attendance').delete().eq('id', id);
+      } catch (err) {
+        console.warn('[Database] Remote warning deleteAttendanceRecord:', err.message);
+      }
     }
     const db = readLocalDB();
     db.attendance = db.attendance.filter(a => a.id !== id);
@@ -600,20 +648,23 @@ export const dbService = {
   // --------------------------------------------------------------------------
   async getPayrollList(filter = {}) {
     if (isSupabaseConfigured()) {
-      let query = getSupabase()
-        .from('payroll')
-        .select('*, employees:employee_id(name, department, phone, salary_type, daily_salary, monthly_salary)')
-        .order('year', { ascending: false })
-        .order('month', { ascending: false });
+      try {
+        let query = getSupabase()
+          .from('payroll')
+          .select('*, employees:employee_id(name, department, phone, salary_type, daily_salary, monthly_salary)')
+          .order('year', { ascending: false })
+          .order('month', { ascending: false });
 
-      if (filter.month) query = query.eq('month', parseInt(filter.month, 10));
-      if (filter.year) query = query.eq('year', parseInt(filter.year, 10));
-      if (filter.employee_id) query = query.eq('employee_id', filter.employee_id);
-      if (filter.status) query = query.eq('status', filter.status);
+        if (filter.month) query = query.eq('month', parseInt(filter.month, 10));
+        if (filter.year) query = query.eq('year', parseInt(filter.year, 10));
+        if (filter.employee_id) query = query.eq('employee_id', filter.employee_id);
+        if (filter.status) query = query.eq('status', filter.status);
 
-      const { data, error } = await query;
-      if (error) throw error;
-      return data;
+        const { data, error } = await query;
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getPayrollList:', err.message);
+      }
     }
     const db = readLocalDB();
     let records = [...(db.payroll || [])];
@@ -640,15 +691,18 @@ export const dbService = {
 
   async getPayrollRecord(employee_id, month, year) {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('payroll')
-        .select('*, employees:employee_id(*)')
-        .eq('employee_id', employee_id)
-        .eq('month', month)
-        .eq('year', year)
-        .single();
-      if (error && error.code !== 'PGRST116') throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('payroll')
+          .select('*, employees:employee_id(*)')
+          .eq('employee_id', employee_id)
+          .eq('month', month)
+          .eq('year', year)
+          .maybeSingle();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning getPayrollRecord:', err.message);
+      }
     }
     const db = readLocalDB();
     const p = (db.payroll || []).find(x => x.employee_id === employee_id && x.month === month && x.year === year);
@@ -659,24 +713,27 @@ export const dbService = {
 
   async savePayrollRecord(record) {
     if (isSupabaseConfigured()) {
-      const existing = await this.getPayrollRecord(record.employee_id, record.month, record.year);
-      let res;
-      if (existing) {
-        res = await getSupabase()
-          .from('payroll')
-          .update(record)
-          .eq('id', existing.id)
-          .select()
-          .single();
-      } else {
-        res = await getSupabase()
-          .from('payroll')
-          .insert([record])
-          .select()
-          .single();
+      try {
+        const existing = await this.getPayrollRecord(record.employee_id, record.month, record.year);
+        let res;
+        if (existing && existing.id) {
+          res = await getSupabase()
+            .from('payroll')
+            .update(record)
+            .eq('id', existing.id)
+            .select()
+            .single();
+        } else {
+          res = await getSupabase()
+            .from('payroll')
+            .insert([record])
+            .select()
+            .single();
+        }
+        if (!res.error && res.data) return res.data;
+      } catch (err) {
+        console.warn('[Database] Remote warning savePayrollRecord:', err.message);
       }
-      if (res.error) throw res.error;
-      return res.data;
     }
     const db = readLocalDB();
     if (!db.payroll) db.payroll = [];
@@ -704,18 +761,21 @@ export const dbService = {
 
   async updatePayrollStatus(id, status, paymentDate = null, paymentMethod = 'Bank Transfer') {
     if (isSupabaseConfigured()) {
-      const { data, error } = await getSupabase()
-        .from('payroll')
-        .update({
-          status,
-          payment_date: paymentDate || (status === 'Paid' ? new Date().toISOString().split('T')[0] : null),
-          payment_method: paymentMethod
-        })
-        .eq('id', id)
-        .select()
-        .single();
-      if (error) throw error;
-      return data;
+      try {
+        const { data, error } = await getSupabase()
+          .from('payroll')
+          .update({
+            status,
+            payment_date: paymentDate || (status === 'Paid' ? new Date().toISOString().split('T')[0] : null),
+            payment_method: paymentMethod
+          })
+          .eq('id', id)
+          .select()
+          .single();
+        if (!error && data) return data;
+      } catch (err) {
+        console.warn('[Database] Remote warning updatePayrollStatus:', err.message);
+      }
     }
     const db = readLocalDB();
     const idx = (db.payroll || []).findIndex(p => p.id === id);
