@@ -46,9 +46,9 @@ INSERT INTO admins (
     gen_random_uuid(),
     'System Administrator',
     'admin@system.com',
-    '$2a$10$wT0c/hG12lqXGZ5l5v2BfeLgUv5B6eUj5s1XvJ9wOqXp7D7j7zF2i', -- admin123
+    '$2a$10$NtFR10TZrnTZ/4WXt6IZWePmvDoN6K8BY74dnEI0CxYM.9VKoj5km', -- admin123
     'admin'
-) ON CONFLICT (email) DO NOTHING;
+) ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password;
 
 -- 3. Insert Sample Employees
 INSERT INTO employees (

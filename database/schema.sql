@@ -166,3 +166,8 @@ CREATE POLICY "Full access for service role on employees" ON employees FOR ALL U
 CREATE POLICY "Full access for service role on attendance" ON attendance FOR ALL USING (true);
 CREATE POLICY "Full access for service role on payroll" ON payroll FOR ALL USING (true);
 CREATE POLICY "Full access for service role on settings" ON settings FOR ALL USING (true);
+
+-- Grant full privileges to standard Supabase roles
+GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, anon, authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO postgres, anon, authenticated, service_role;
