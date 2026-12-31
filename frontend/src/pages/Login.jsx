@@ -226,7 +226,8 @@ export default function Login() {
                   type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="gokul@jh"
+                  placeholder="Enter username or email"
+                  autoComplete="off"
                   required
                   className="w-full pl-10 pr-4 py-3 rounded-xl bg-stone-950/70 border border-stone-700/80 text-white placeholder-stone-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
                 />
@@ -245,7 +246,8 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Enter password"
+                  autoComplete="new-password"
                   required
                   className="w-full pl-10 pr-11 py-3 rounded-xl bg-stone-950/70 border border-stone-700/80 text-white placeholder-stone-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
                 />
