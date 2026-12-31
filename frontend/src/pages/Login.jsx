@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import { Lock, Mail, ArrowRight, ShieldCheck, MapPin, Phone } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { Lock, Mail, ArrowRight, ShieldCheck, MapPin, Phone, Eye, EyeOff, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import toast from 'react-hot-toast';
 
 export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -24,12 +26,89 @@ export default function Login() {
     setLoading(false);
 
     if (res.success) {
-      navigate('/');
+      setLoginSuccess(true);
+      setTimeout(() => {
+        navigate('/');
+      }, 1150);
     }
   };
 
   return (
     <div className="min-h-screen w-full flex items-center justify-center p-4 sm:p-6 relative overflow-hidden bg-stone-950 text-white">
+      {/* Attractive Welcome Transition Overlay on Login Success */}
+      <AnimatePresence>
+        {loginSuccess && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.35 }}
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-stone-950/95 backdrop-blur-2xl"
+          >
+            <div className="relative flex flex-col items-center text-center px-6">
+              {/* Golden Ripple Glow */}
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: [1, 1.35, 1.2], opacity: [0.6, 0.25, 0] }}
+                transition={{ duration: 1.1, repeat: Infinity, ease: 'easeOut' }}
+                className="absolute w-32 h-32 rounded-full bg-amber-400/40 blur-xl"
+              />
+
+              {/* Juicy Hut Logo Pop-In */}
+              <motion.div
+                initial={{ scale: 0.4, rotate: -18, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                className="relative w-24 h-24 rounded-full bg-white p-1 shadow-2xl shadow-amber-500/40 ring-4 ring-amber-400/70 overflow-hidden mb-5"
+              >
+                <img
+                  src="/assets/juicy-hut-logo.png"
+                  alt="Juicy Hut"
+                  className="w-full h-full object-contain rounded-full"
+                />
+              </motion.div>
+
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.2, duration: 0.4 }}
+                className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-widest mb-1"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Authenticated</span>
+              </motion.div>
+
+              <motion.h2
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.28, duration: 0.45 }}
+                className="font-display text-4xl sm:text-5xl font-bold tracking-wide bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 bg-clip-text text-transparent"
+              >
+                Welcome to Juicy Hut
+              </motion.h2>
+
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.4, duration: 0.4 }}
+                className="text-xs text-stone-400 mt-2"
+              >
+                Opening Staff Attendance & Payroll Center...
+              </motion.p>
+
+              {/* Smooth Golden Progress Bar */}
+              <div className="w-56 h-1.5 bg-stone-800 rounded-full overflow-hidden mt-5">
+                <motion.div
+                  initial={{ width: '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: 0.95, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full"
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {/* Real Juicy Hut Shop Front Photo with Smooth Ken Burns Motion */}
       <div
         className="absolute inset-0 bg-cover bg-center opacity-35 animate-ken-burns pointer-events-none"
@@ -163,13 +242,21 @@ export default function Login() {
                   <Lock className="w-4 h-4" />
                 </div>
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
-                  className="w-full pl-10 pr-4 py-3 rounded-xl bg-stone-950/70 border border-stone-700/80 text-white placeholder-stone-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
+                  className="w-full pl-10 pr-11 py-3 rounded-xl bg-stone-950/70 border border-stone-700/80 text-white placeholder-stone-500 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400 focus:border-transparent transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(prev => !prev)}
+                  title={showPassword ? 'Hide Password' : 'Show Password'}
+                  className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-stone-400 hover:text-amber-400 transition-colors focus:outline-none"
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
