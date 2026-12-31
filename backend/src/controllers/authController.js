@@ -14,7 +14,8 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const admin = await dbService.findAdminByEmail(email);
+    const cleanEmail = String(email).trim().toLowerCase();
+    const admin = await dbService.findAdminByEmail(cleanEmail);
     if (!admin) {
       return res.status(401).json({
         success: false,
