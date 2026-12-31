@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
-const PALETTE = ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899'];
+const PALETTE = ['#f59e0b', '#f43f5e', '#10b981', '#eab308', '#f97316', '#ec4899'];
 
 export default function DepartmentChart({ distribution = {} }) {
   const { theme } = useTheme();
@@ -16,7 +16,7 @@ export default function DepartmentChart({ distribution = {} }) {
 
   if (labels.length === 0) {
     return (
-      <div className="h-64 flex items-center justify-center text-slate-400 text-sm">
+      <div className="h-64 flex items-center justify-center text-stone-400 text-sm">
         No department data
       </div>
     );

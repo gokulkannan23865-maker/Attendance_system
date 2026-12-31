@@ -56,7 +56,7 @@ export default function AttendanceChart({ dailyData = [] }) {
       {
         label: 'Half Day',
         data: halfDayData,
-        backgroundColor: '#3b82f6',
+        backgroundColor: '#f97316',
         borderRadius: 6,
         stack: 'attendance'
       },

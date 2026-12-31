@@ -20,6 +20,16 @@ import LoadingSkeleton from '../components/common/LoadingSkeleton';
 import api from '../services/api';
 import toast from 'react-hot-toast';
 
+const format12Hour = (time24 = '09:00') => {
+  const [hStr = '09', mStr = '00'] = String(time24).split(':');
+  let h = parseInt(hStr, 10);
+  if (isNaN(h)) h = 9;
+  const period = h >= 12 ? 'PM' : 'AM';
+  let h12 = h % 12;
+  if (h12 === 0) h12 = 12;
+  return `${String(h12).padStart(2, '0')}:${String(parseInt(mStr, 10) || 0).padStart(2, '0')} ${period}`;
+};
+
 export default function Employees() {
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -113,17 +123,17 @@ export default function Employees() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-black text-stone-800 dark:text-white tracking-tight">
             Employee Directory
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
-            Manage biometric profiles, job departments, and compensation models
+          <p className="text-xs text-stone-400 mt-0.5">
+            Manage biometric profiles, shift timings, and compensation models
           </p>
         </div>
 
         <button
           onClick={handleOpenAdd}
-          className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/30 transition-all active:scale-95"
+          className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-stone-950 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-amber-500/25 transition-all active:scale-95"
         >
           <UserPlus className="w-4 h-4" />
           <span>Register Employee</span>
@@ -131,39 +141,25 @@ export default function Employees() {
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="glass-card rounded-2xl p-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="glass-card rounded-2xl p-4 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Search Box */}
           <div className="relative">
-            <Search className="w-4 h-4 absolute left-3.5 top-3 text-slate-400" />
+            <Search className="w-4 h-4 absolute left-3.5 top-3 text-stone-400" />
             <input
               type="text"
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="Search by name, ID, phone..."
-              className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full pl-9 pr-4 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
             />
           </div>
-
-          {/* Department Filter */}
-          <select
-            value={selectedDept}
-            onChange={(e) => { setSelectedDept(e.target.value); setPage(1); }}
-            className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value="">All Departments</option>
-            <option value="Production">Production</option>
-            <option value="Quality Assurance">Quality Assurance</option>
-            <option value="Maintenance">Maintenance</option>
-            <option value="Logistics">Logistics</option>
-            <option value="Administration">Administration</option>
-          </select>
 
           {/* Salary Type Filter */}
           <select
             value={selectedSalaryType}
             onChange={(e) => { setSelectedSalaryType(e.target.value); setPage(1); }}
-            className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
           >
             <option value="">All Salary Models</option>
             <option value="monthly">Monthly Fixed Salary</option>
@@ -174,7 +170,7 @@ export default function Employees() {
           <select
             value={selectedStatus}
             onChange={(e) => { setSelectedStatus(e.target.value); setPage(1); }}
-            className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:outline-none focus:ring-2 focus:ring-amber-500"
           >
             <option value="">All Statuses</option>
             <option value="active">Active Staff</option>
@@ -185,81 +181,82 @@ export default function Employees() {
       </div>
 
       {/* Employees Table */}
-      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
         {loading ? (
           <div className="p-6">
             <LoadingSkeleton count={6} type="table" />
           </div>
         ) : employees.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <Users className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">No employees match criteria</h4>
-            <p className="text-xs text-slate-400 mt-1">Try modifying your search or add a new employee profile.</p>
+            <Users className="w-12 h-12 text-stone-300 dark:text-stone-700 mx-auto mb-3" />
+            <h4 className="text-sm font-bold text-stone-700 dark:text-stone-200">No employees match criteria</h4>
+            <p className="text-xs text-stone-400 mt-1">Try modifying your search or add a new employee profile.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200/80 dark:border-slate-800">
+              <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold border-b border-stone-200/80 dark:border-stone-800">
                 <tr>
-                  <th className="px-5 py-3.5">Employee</th>
-                  <th className="px-5 py-3.5">Contact</th>
-                  <th className="px-5 py-3.5">Department</th>
-                  <th className="px-5 py-3.5">Sensor Slot</th>
-                  <th className="px-5 py-3.5">Salary Model</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th className="px-4 sm:px-5 py-3.5">Employee</th>
+                  <th className="px-4 sm:px-5 py-3.5">Phone</th>
+                  <th className="px-4 sm:px-5 py-3.5">Shift Time</th>
+                  <th className="px-4 sm:px-5 py-3.5">Sensor Slot</th>
+                  <th className="px-4 sm:px-5 py-3.5">Salary Model</th>
+                  <th className="px-4 sm:px-5 py-3.5">Work Type</th>
+                  <th className="px-4 sm:px-5 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                 {employees.map((emp) => (
-                  <tr key={emp.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
-                    <td className="px-5 py-3.5">
+                  <tr key={emp.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors">
+                    <td className="px-4 sm:px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-xl bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                        <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
                           {emp.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="font-bold text-slate-800 dark:text-white">
+                          <div className="font-bold text-stone-800 dark:text-white">
                             {emp.name}
                           </div>
-                          <div className="text-[11px] text-slate-400 font-mono">
+                          <div className="text-[11px] text-stone-400 font-mono">
                             {emp.employee_id}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
+                    <td className="px-4 sm:px-5 py-3.5 text-stone-600 dark:text-stone-300">
                       <div>{emp.phone || '-'}</div>
-                      <div className="text-[11px] text-slate-400 truncate max-w-[150px]">{emp.email || '-'}</div>
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-200">
-                      {emp.department}
+                    <td className="px-4 sm:px-5 py-3.5 font-medium text-stone-700 dark:text-stone-200">
+                      <div className="text-xs font-semibold font-mono text-amber-600 dark:text-amber-400">
+                        {format12Hour(emp.entry_time || '09:00')} - {format12Hour(emp.exit_time || '18:00')}
+                      </div>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 sm:px-5 py-3.5">
                       {emp.fingerprint_id ? (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400 border border-blue-200/50 dark:border-blue-800/40">
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/40">
                           <Fingerprint className="w-3.5 h-3.5" />
                           Slot #{emp.fingerprint_id}
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px] italic">Not assigned</span>
+                        <span className="text-stone-400 text-[11px] italic">Not assigned</span>
                       )}
                     </td>
-                    <td className="px-5 py-3.5">
-                      <div className="font-bold text-slate-800 dark:text-white">
+                    <td className="px-4 sm:px-5 py-3.5">
+                      <div className="font-bold text-stone-800 dark:text-white">
                         {emp.salary_type === 'monthly' ? `₹${Number(emp.monthly_salary).toLocaleString()}/mo` : `₹${Number(emp.daily_salary).toLocaleString()}/day`}
                       </div>
-                      <div className="text-[10px] text-slate-400 uppercase font-semibold">
+                      <div className="text-[10px] text-stone-400 uppercase font-semibold">
                         {emp.salary_type}
                       </div>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 sm:px-5 py-3.5">
                       <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        emp.status === 'active'
-                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                          : 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-400'
+                        emp.work_type === 'part_time'
+                          ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400'
+                          : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
                       }`}>
-                        {emp.status}
+                        {emp.work_type === 'part_time' ? 'Part Time' : 'Full Time'}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right">
@@ -267,21 +264,21 @@ export default function Employees() {
                         <button
                           onClick={() => handleOpenDetail(emp)}
                           title="View Profile"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-blue-600 hover:bg-blue-50 dark:hover:bg-blue-950/40 transition-colors"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-amber-600 hover:bg-amber-50 dark:hover:bg-amber-950/40 transition-colors"
                         >
                           <Eye className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleOpenEdit(emp)}
                           title="Edit Employee"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/40 transition-colors"
                         >
                           <Edit2 className="w-4 h-4" />
                         </button>
                         <button
                           onClick={() => handleDelete(emp)}
                           title="Delete Employee"
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
+                          className="p-1.5 rounded-lg text-stone-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors"
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -296,7 +293,7 @@ export default function Employees() {
 
         {/* Pagination Footer */}
         {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+          <div className="flex items-center justify-between px-6 py-4 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-500">
             <span>
               Showing Page {pagination.page} of {pagination.totalPages} ({pagination.total} total)
             </span>
@@ -304,14 +301,14 @@ export default function Employees() {
               <button
                 disabled={page <= 1}
                 onClick={() => setPage(p => Math.max(1, p - 1))}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 disabled={page >= pagination.totalPages}
                 onClick={() => setPage(p => Math.min(pagination.totalPages, p + 1))}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-40 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg border border-stone-200 dark:border-stone-700 disabled:opacity-40 hover:bg-stone-100 dark:hover:bg-stone-800"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

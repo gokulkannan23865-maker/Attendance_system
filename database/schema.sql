@@ -45,6 +45,8 @@ CREATE TABLE employees (
     salary_type VARCHAR(20) NOT NULL CHECK (salary_type IN ('daily', 'monthly')),
     daily_salary NUMERIC(10, 2) DEFAULT 0.00,
     monthly_salary NUMERIC(10, 2) DEFAULT 0.00,
+    entry_time TIME DEFAULT '09:00:00',
+    exit_time TIME DEFAULT '18:00:00',
     status VARCHAR(20) DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'terminated')),
     profile_photo TEXT,
     created_at TIMESTAMPTZ DEFAULT NOW(),
@@ -128,6 +130,7 @@ CREATE TABLE settings (
     half_day_hours NUMERIC(4, 2) DEFAULT 4.00,
     full_day_hours NUMERIC(4, 2) DEFAULT 8.00,
     default_monthly_working_days INTEGER DEFAULT 26,
+    shop_leave_days JSONB DEFAULT '["Sunday"]'::jsonb,
     currency VARCHAR(10) DEFAULT '₹',
     device_api_key VARCHAR(255) DEFAULT 'esp32_biometric_device_secret_2026',
     updated_at TIMESTAMPTZ DEFAULT NOW()

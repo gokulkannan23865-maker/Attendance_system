@@ -82,14 +82,17 @@ export const createEmployee = async (req, res, next) => {
       salary_type,
       daily_salary,
       monthly_salary,
+      entry_time,
+      exit_time,
+      work_type = 'full_time',
       status = 'active',
       profile_photo
     } = req.body;
 
-    if (!employee_id || !name || !department || !salary_type) {
+    if (!employee_id || !name || !salary_type) {
       return res.status(400).json({
         success: false,
-        message: 'Employee ID, Name, Department, and Salary Type are required.'
+        message: 'Employee ID, Name, and Salary Type are required.'
       });
     }
 
@@ -118,13 +121,16 @@ export const createEmployee = async (req, res, next) => {
       name: name.trim(),
       phone: phone?.trim() || null,
       email: email?.trim().toLowerCase() || null,
-      department: department.trim(),
+      department: department?.trim() || 'Juicy Hut',
       address: address?.trim() || null,
       joining_date: joining_date || new Date().toISOString().split('T')[0],
       fingerprint_id: fingerprint_id ? parseInt(fingerprint_id, 10) : null,
       salary_type,
       daily_salary: salary_type === 'daily' ? parseFloat(daily_salary) || 0 : 0,
       monthly_salary: salary_type === 'monthly' ? parseFloat(monthly_salary) || 0 : 0,
+      entry_time: entry_time || '09:00',
+      exit_time: exit_time || '18:00',
+      work_type: work_type || 'full_time',
       status,
       profile_photo: profile_photo || null
     };

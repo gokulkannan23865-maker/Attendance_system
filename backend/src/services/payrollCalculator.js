@@ -3,18 +3,39 @@
  * Computes monthly salaries based on daily wage vs monthly wage rules and attendance records
  */
 
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+export const countWorkingDaysInMonth = (year, month, shopLeaveDays = []) => {
+  const daysInMonth = new Date(year, month, 0).getDate();
+  if (!Array.isArray(shopLeaveDays) || shopLeaveDays.length === 0) {
+    return daysInMonth;
+  }
+  const leaveSet = new Set(shopLeaveDays.map(d => d.toLowerCase()));
+  let working = 0;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dayName = DAY_NAMES[new Date(year, month - 1, day).getDay()].toLowerCase();
+    if (!leaveSet.has(dayName)) {
+      working += 1;
+    }
+  }
+  return working;
+};
+
 export const calculateEmployeePayroll = ({
   employee,
   attendanceRecords = [],
   month,
   year,
   defaultWorkingDays = 26,
+  shopLeaveDays = null,
   bonus = 0,
   deductions = 0
 }) => {
   // Determine total days in that month
   const daysInMonth = new Date(year, month, 0).getDate();
-  const workingDays = defaultWorkingDays || 26;
+  const workingDays = Array.isArray(shopLeaveDays)
+    ? countWorkingDaysInMonth(year, month, shopLeaveDays)
+    : (defaultWorkingDays || 26);
 
   let presentCount = 0;
   let halfDayCount = 0;

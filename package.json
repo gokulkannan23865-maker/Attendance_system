@@ -1,0 +1,16 @@
+{
+  "name": "biometric-attendance-system",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Production-ready Smart Biometric Attendance & Payroll Management System (React + Node.js + Supabase + ESP32)",
+  "scripts": {
+    "install:backend": "cd backend && npm install",
+    "install:frontend": "cd frontend && npm install",
+    "install:all": "npm run install:backend && npm run install:frontend",
+    "dev:backend": "cd backend && npm run dev",
+    "start:backend": "cd backend && npm start",
+    "dev:frontend": "cd frontend && npm run dev",
+    "build:frontend": "cd frontend && npm run build"
+  },
+  "license": "MIT"
+}

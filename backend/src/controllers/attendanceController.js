@@ -4,9 +4,10 @@ import { emitAttendanceEvent } from '../config/socket.js';
 
 export const handleBiometricScan = async (req, res, next) => {
   try {
-    const { fingerprint_id, fingerprintId, employee_id, employeeId } = req.body;
+    const { fingerprint_id, fingerprintId, employee_id, employeeId, mode } = req.body;
     const fId = fingerprint_id || fingerprintId;
     const empId = employee_id || employeeId;
+    const requestedMode = mode ? String(mode).toUpperCase() : null; // 'CHECK_IN' | 'CHECK_OUT' | null
 
     if (!fId && !empId) {
       return res.status(400).json({
@@ -61,13 +62,40 @@ export const handleBiometricScan = async (req, res, next) => {
       });
     }
 
+    // Enforce button mode if provided by ESP32 (Button 1 = CHECK_IN, Button 2 = CHECK_OUT)
+    if (requestedMode === 'CHECK_IN' && existingRecord && existingRecord.check_in) {
+      return res.status(400).json({
+        success: false,
+        message: `${employee.name} is already checked in today. Press Button 2 (Leaving) to check out.`,
+        lcd_line1: employee.name.substring(0, 16),
+        lcd_line2: 'Already CheckedIn',
+        beep: 2,
+        led: 'red'
+      });
+    }
+
+    if (requestedMode === 'CHECK_OUT' && (!existingRecord || !existingRecord.check_in)) {
+      return res.status(400).json({
+        success: false,
+        message: `No check-in found for ${employee.name} today. Press Button 1 (Enter) first.`,
+        lcd_line1: employee.name.substring(0, 16),
+        lcd_line2: 'Enter First!',
+        beep: 3,
+        led: 'red'
+      });
+    }
+
     const now = new Date();
     const timeFormatted = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
     const calcResult = calculateAttendance({
       existingRecord,
       scanTime: now,
-      settings: settings || {}
+      settings: {
+        ...(settings || {}),
+        work_start_time: employee.entry_time || settings?.work_start_time || '09:00',
+        work_end_time: employee.exit_time || settings?.work_end_time || '18:00'
+      }
     });
 
     const savedRecord = await dbService.saveAttendanceRecord({

@@ -121,7 +121,6 @@ export default function Payroll() {
         'Month/Year': `${monthNames[p.month - 1]} ${p.year}`,
         'Employee ID': p.employee_id,
         'Employee Name': p.employees?.name || 'N/A',
-        'Department': p.employees?.department || 'N/A',
         'Salary Structure': p.salary_type.toUpperCase(),
         'Base Wage Rate': p.base_salary,
         'Working Days': p.working_days,
@@ -152,10 +151,10 @@ export default function Payroll() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-black text-stone-800 dark:text-white tracking-tight">
             Payroll & Wage Management
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-stone-400 mt-0.5">
             Automated salary calculations based on biometric shifts, daily rates, and monthly structures
           </p>
         </div>
@@ -163,7 +162,7 @@ export default function Payroll() {
         <div className="flex items-center gap-3">
           <button
             onClick={handleExportExcel}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700/60 transition-all shadow-sm"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700/60 transition-all shadow-sm"
           >
             <Download className="w-4 h-4 text-emerald-600" />
             <span>Export Excel</span>
@@ -172,7 +171,7 @@ export default function Payroll() {
           <button
             onClick={handleRecalculate}
             disabled={generating}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/30 transition-all active:scale-95 disabled:opacity-50"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs text-stone-950 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-amber-500/25 transition-all active:scale-95 disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${generating ? 'animate-spin' : ''}`} />
             <span>{generating ? 'Calculating...' : 'Recalculate Payroll'}</span>
@@ -183,13 +182,13 @@ export default function Payroll() {
       {/* Month & Year Selectors with Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Period Picker Card */}
-        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col justify-between">
-          <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Payroll Period</span>
+        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm flex flex-col justify-between">
+          <span className="text-xs font-bold text-stone-500 uppercase tracking-wider">Payroll Period</span>
           <div className="grid grid-cols-2 gap-2 mt-2">
             <select
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(parseInt(e.target.value, 10))}
-              className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500"
+              className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:ring-2 focus:ring-amber-500"
             >
               {monthNames.map((m, idx) => (
                 <option key={m} value={idx + 1}>{m}</option>
@@ -198,60 +197,60 @@ export default function Payroll() {
             <select
               value={selectedYear}
               onChange={(e) => setSelectedYear(parseInt(e.target.value, 10))}
-              className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500"
+              className="px-2.5 py-2 rounded-xl text-xs font-semibold bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:ring-2 focus:ring-amber-500"
             >
               {[2025, 2026, 2027].map(y => (
                 <option key={y} value={y}>{y}</option>
               ))}
             </select>
           </div>
-          <p className="text-[11px] text-slate-400 mt-2">Cycle: 1st - End of month</p>
+          <p className="text-[11px] text-stone-400 mt-2">Cycle: 1st - End of month</p>
         </div>
 
         {/* Total Salary Card */}
-        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-blue-200/50 dark:border-blue-900/40 shadow-sm">
-          <span className="text-xs font-bold text-blue-600 dark:text-blue-400 uppercase tracking-wider">Total Net Payroll</span>
-          <h3 className="text-2xl font-black text-slate-800 dark:text-white mt-1">
+        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
+          <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Total Net Payroll</span>
+          <h3 className="text-2xl font-black text-stone-800 dark:text-white mt-1">
             ₹{(summary?.totalSalary || 0).toLocaleString()}
           </h3>
-          <p className="text-xs text-slate-400 mt-1">{summary?.totalEmployees || 0} eligible employees</p>
+          <p className="text-xs text-stone-400 mt-1">{summary?.totalEmployees || 0} eligible employees</p>
         </div>
 
         {/* Paid Salary Card */}
-        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-emerald-200/50 dark:border-emerald-900/40 shadow-sm">
+        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-emerald-200/50 dark:border-emerald-900/40 shadow-sm">
           <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">Disbursed (Paid)</span>
           <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
             ₹{(summary?.paidSalary || 0).toLocaleString()}
           </h3>
-          <p className="text-xs text-slate-400 mt-1">{summary?.paidCount || 0} employees disbursed</p>
+          <p className="text-xs text-stone-400 mt-1">{summary?.paidCount || 0} employees disbursed</p>
         </div>
 
         {/* Pending Salary Card */}
-        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
+        <div className="glass-card rounded-2xl p-5 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-amber-200/50 dark:border-amber-900/40 shadow-sm">
           <span className="text-xs font-bold text-amber-600 dark:text-amber-400 uppercase tracking-wider">Pending Settlement</span>
           <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-1">
             ₹{(summary?.pendingSalary || 0).toLocaleString()}
           </h3>
-          <p className="text-xs text-slate-400 mt-1">{summary?.pendingCount || 0} pending payments</p>
+          <p className="text-xs text-stone-400 mt-1">{summary?.pendingCount || 0} pending payments</p>
         </div>
       </div>
 
       {/* Payroll Table */}
-      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
         {loading ? (
           <div className="p-6">
             <LoadingSkeleton count={6} type="table" />
           </div>
         ) : payrollRecords.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <Banknote className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">No payroll generated for this period</h4>
-            <p className="text-xs text-slate-400 mt-1">Click "Recalculate Payroll" to compute wages from attendance punches.</p>
+            <Banknote className="w-12 h-12 text-stone-300 dark:text-stone-700 mx-auto mb-3" />
+            <h4 className="text-sm font-bold text-stone-700 dark:text-stone-200">No payroll generated for this period</h4>
+            <p className="text-xs text-stone-400 mt-1">Click "Recalculate Payroll" to compute wages from attendance punches.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200/80 dark:border-slate-800">
+              <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold border-b border-stone-200/80 dark:border-stone-800">
                 <tr>
                   <th className="px-5 py-3.5">Employee</th>
                   <th className="px-5 py-3.5">Salary Model</th>
@@ -264,38 +263,38 @@ export default function Payroll() {
                   <th className="px-5 py-3.5 text-right">Payslip</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                 {payrollRecords.map((p) => (
-                  <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors">
+                  <tr key={p.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors">
                     <td className="px-5 py-3.5">
-                      <div className="font-bold text-slate-800 dark:text-white">
+                      <div className="font-bold text-stone-800 dark:text-white">
                         {p.employees?.name || 'Employee'}
                       </div>
-                      <div className="text-[11px] text-slate-400 font-mono">
-                        {p.employee_id} • {p.employees?.department}
+                      <div className="text-[11px] text-stone-400 font-mono">
+                        {p.employee_id}
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                      <span className="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
                         {p.salary_type}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-3.5 font-medium text-stone-700 dark:text-stone-300">
                       ₹{Number(p.base_salary).toLocaleString()}
                     </td>
                     <td className="px-5 py-3.5 font-mono">
                       <span className="text-emerald-600 font-bold">{p.present_days}P</span> / 
-                      <span className="text-blue-600 font-bold"> {p.half_days}H</span> / 
+                      <span className="text-amber-600 font-bold"> {p.half_days}H</span> / 
                       <span className="text-rose-600 font-bold"> {p.absent_days}A</span>
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-slate-700 dark:text-slate-300">
+                    <td className="px-5 py-3.5 font-medium text-stone-700 dark:text-stone-300">
                       ₹{Number(p.calculated_salary).toLocaleString()}
                     </td>
                     <td className="px-5 py-3.5 text-[11px]">
                       <span className="text-emerald-600">+₹{p.bonus}</span> / <span className="text-rose-600">-₹{p.deductions}</span>
                     </td>
                     <td className="px-5 py-3.5">
-                      <span className="text-sm font-black text-slate-900 dark:text-white">
+                      <span className="text-sm font-black text-stone-900 dark:text-white">
                         ₹{Number(p.net_salary).toLocaleString()}
                       </span>
                     </td>
@@ -316,7 +315,7 @@ export default function Payroll() {
                     <td className="px-5 py-3.5 text-right">
                       <button
                         onClick={() => handleViewPayslip(p)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-colors"
                       >
                         <FileText className="w-3.5 h-3.5" />
                         <span>Payslip</span>

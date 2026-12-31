@@ -34,6 +34,7 @@ export const generateMonthlyPayroll = async (req, res, next) => {
         month: m,
         year: y,
         defaultWorkingDays,
+        shopLeaveDays: settings?.shop_leave_days || null,
         bonus,
         deductions
       });
@@ -104,7 +105,8 @@ export const getPayrollList = async (req, res, next) => {
           attendanceRecords: attendance,
           month: filter.month,
           year: filter.year,
-          defaultWorkingDays
+          defaultWorkingDays,
+          shopLeaveDays: settings?.shop_leave_days || null
         });
         const saved = await dbService.savePayrollRecord(computed);
         payrollRecords.push({

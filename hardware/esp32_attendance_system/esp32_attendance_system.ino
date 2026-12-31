@@ -1,3 +1,6 @@
+
+
+
 /**********************************************************************************
  * SMART BIOMETRIC ATTENDANCE & PAYROLL MANAGEMENT SYSTEM
  * Production-Ready ESP32 Firmware
@@ -26,6 +29,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <Adafruit_Fingerprint.h>
 #include <ArduinoJson.h>
+#include <Preferences.h>
 
 // ==============================================================================
 // 1. PIN CONFIGURATIONS
@@ -33,6 +37,8 @@
 #define PIN_GREEN_LED   18    // GPIO 18 -> Green LED (via 220Ω resistor)
 #define PIN_RED_LED     19    // GPIO 19 -> Red LED (via 220Ω resistor)
 #define PIN_BUZZER      5     // GPIO 5  -> Active Buzzer (+)
+#define PIN_BTN_ENTER   14    // GPIO 14 -> Button 1: ENTER / Check-In (to GND)
+#define PIN_BTN_LEAVE   27    // GPIO 27 -> Button 2: LEAVING / Check-Out (to GND)
 
 // Optical Fingerprint Sensor UART2 Pins
 #define FINGERPRINT_RX  16    // ESP32 RX2 (connect to Sensor TX - Yellow/White)
@@ -44,21 +50,23 @@
 #define LCD_I2C_ADDR    0x27  // Change to 0x3F if 0x27 does not respond
 
 // ==============================================================================
-// 2. NETWORK & BACKEND CONFIGURATION
+// 2. NETWORK & BACKEND CONFIGURATION (Can be updated remotely from Website!)
 // ==============================================================================
-// WiFi Credentials - Update with your WiFi network
-const char* WIFI_SSID     = "Your_WiFi_SSID";
-const char* WIFI_PASSWORD = "Your_WiFi_Password";
-
-// Backend Server IP & Port (Ensure ESP32 can reach this host)
-// Example: "http://192.168.1.100:5000" or your public domain
-const char* BACKEND_BASE_URL = "http://192.168.1.100:5000";
+const char* DEFAULT_WIFI_SSID     = "Gokul";
+const char* DEFAULT_WIFI_PASSWORD = "123456789";
+const char* DEFAULT_BACKEND_URL   = "http://172.23.126.175:5000";
 
 // Hardware Security API Key (Must match HARDWARE_API_KEY in backend .env)
 const char* DEVICE_API_KEY   = "esp32_biometric_device_secret_2026";
 
 // Firmware Version
-const char* FIRMWARE_VER     = "1.0.0-PROD";
+const char* FIRMWARE_VER     = "1.1.0-OTA";
+
+// Dynamic runtime credentials loaded from ESP32 NVS Flash
+Preferences preferences;
+String wifiSSID;
+String wifiPassword;
+String backendBaseUrl;
 
 // ==============================================================================
 // 3. OBJECT INITIALIZATIONS
@@ -69,11 +77,15 @@ Adafruit_Fingerprint finger = Adafruit_Fingerprint(&mySerial);
 
 // State tracking variables
 unsigned long lastPingTime = 0;
-const unsigned long PING_INTERVAL = 15000; // Ping backend every 15 seconds
+const unsigned long PING_INTERVAL = 25000; // Ping backend every 25 seconds
 bool sensorOnline = false;
+String currentMode = "CHECK_IN"; // "CHECK_IN" (Button 1) or "CHECK_OUT" (Button 2)
 
 // Function Declarations
+void loadNetworkConfig();
 void initHardware();
+void checkButtons();
+void showReadyScreen();
 void connectWiFi();
 void checkWiFiConnection();
 void sendHeartbeat();
@@ -92,9 +104,10 @@ void setup() {
   delay(500);
   Serial.println("\n\n================================================");
   Serial.println("  Smart Biometric Attendance & Payroll System   ");
-  Serial.println("               ESP32 Firmware v1.0              ");
+  Serial.println("               ESP32 Firmware v1.1              ");
   Serial.println("================================================");
 
+  loadNetworkConfig();
   initHardware();
   connectWiFi();
 
@@ -111,7 +124,7 @@ void setup() {
     displayMessage("Sensor Error!", "Check Wiring", 2000);
   }
 
-  displayMessage("Place Finger...", "Apex Solutions");
+  showReadyScreen();
 }
 
 // ==============================================================================
@@ -119,6 +132,7 @@ void setup() {
 // ==============================================================================
 void loop() {
   checkWiFiConnection();
+  checkButtons();
 
   // Periodic heartbeat / check for remote enrollment command
   if (millis() - lastPingTime > PING_INTERVAL) {
@@ -131,17 +145,18 @@ void loop() {
     if (finger.verifyPassword()) {
       sensorOnline = true;
       Serial.println("[Sensor] Sensor reconnected!");
-      displayMessage("Sensor Online", "Ready", 1000);
+      displayMessage("Sensor Online", "Ready", 700);
+      showReadyScreen();
     }
-    delay(1000);
+    delay(500);
     return;
   }
 
   // Scan for finger placement
   uint8_t p = finger.getImage();
   if (p == FINGERPRINT_NOFINGER) {
-    // No finger on sensor, keep idle
-    delay(50);
+    // No finger on sensor, keep idle (fast polling)
+    delay(15);
     return;
   }
 
@@ -150,14 +165,15 @@ void loop() {
     return;
   }
 
-  // Image captured, convert to feature template
-  displayMessage("Scanning Finger", "Please Wait...");
+  // Image captured, convert to feature template immediately
   p = finger.image2Tz();
   if (p != FINGERPRINT_OK) {
     Serial.println("[Scan] Image too messy or unclear.");
-    displayMessage("Scan Failed", "Try Again Clean", 1500);
-    soundBuzzer(2, 100);
-    displayMessage("Place Finger...", "Apex Solutions");
+    setLed(false, true);
+    soundBuzzer(2, 80);
+    displayMessage("Scan Failed", "Try Again Clean", 700);
+    setLed(false, false);
+    showReadyScreen();
     return;
   }
 
@@ -168,23 +184,25 @@ void loop() {
     handleAttendancePunch(finger.fingerID);
   } else if (p == FINGERPRINT_NOTFOUND) {
     Serial.println("[Scan] Fingerprint not recognized!");
-    displayMessage("Access Denied!", "Unknown Finger", 2000);
-    setLed(false, true); // Red LED ON
-    soundBuzzer(3, 120);
+    setLed(false, true); // Red LED ON immediately
+    soundBuzzer(3, 90);
+    displayMessage("Access Denied!", "Unknown Finger", 800);
     setLed(false, false);
-    displayMessage("Place Finger...", "Apex Solutions");
+    showReadyScreen();
   } else {
     Serial.println("[Scan] Sensor communication error.");
-    displayMessage("Sensor Error", "Retry Scan", 1500);
-    soundBuzzer(2, 100);
-    displayMessage("Place Finger...", "Apex Solutions");
+    setLed(false, true);
+    soundBuzzer(2, 80);
+    displayMessage("Sensor Error", "Retry Scan", 700);
+    setLed(false, false);
+    showReadyScreen();
   }
 
   // Wait until finger is removed to prevent repeat rapid scans
   while (finger.getImage() != FINGERPRINT_NOFINGER) {
-    delay(50);
+    delay(20);
   }
-  delay(300);
+  delay(100);
 }
 
 // ==============================================================================
@@ -201,14 +219,15 @@ void handleAttendancePunch(uint16_t fingerprintId) {
   displayMessage("Verifying...", "Sending Record");
 
   HTTPClient http;
-  String endpoint = String(BACKEND_BASE_URL) + "/api/attendance/biometric";
+  String endpoint = backendBaseUrl + "/api/attendance/biometric";
   http.begin(endpoint);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-api-key", DEVICE_API_KEY);
-  http.setTimeout(7000);
+  http.setTimeout(4000);
 
-  StaticJsonDocument<256> doc;
+  StaticJsonDocument<192> doc;
   doc["fingerprint_id"] = fingerprintId;
+  doc["mode"] = currentMode;
   String requestBody;
   serializeJson(doc, requestBody);
 
@@ -216,10 +235,14 @@ void handleAttendancePunch(uint16_t fingerprintId) {
   String response = http.getString();
   http.end();
 
-  Serial.printf("[HTTP] POST %s -> Code %d\n", endpoint.c_str(), httpCode);
+  Serial.printf("[HTTP] POST %s (Mode: %s) -> Code %d\n", endpoint.c_str(), currentMode.c_str(), httpCode);
   Serial.println("[HTTP Response] " + response);
 
   if (httpCode == 200 || httpCode == 201) {
+    // Immediate Green LED + 1 crisp beep!
+    setLed(true, false);
+    soundBuzzer(1, 120);
+
     StaticJsonDocument<512> resDoc;
     DeserializationError error = deserializeJson(resDoc, response);
 
@@ -228,10 +251,6 @@ void handleAttendancePunch(uint16_t fingerprintId) {
       const char* action  = resDoc["action"] | "CHECK_IN";
       const char* timeStr = resDoc["time"] | "";
       bool isLate         = resDoc["attendance"]["is_late"] | false;
-
-      // Visual and Audio feedback
-      setLed(true, false); // Green LED ON
-      soundBuzzer(1, 150); // Short single beep
 
       char line1[17];
       char line2[17];
@@ -244,26 +263,28 @@ void handleAttendancePunch(uint16_t fingerprintId) {
         snprintf(line2, sizeof(line2), "OUT: %s (%.1fh)", timeStr, hours);
       }
 
-      displayMessage(line1, line2, 2500);
-      setLed(false, false);
+      displayMessage(line1, line2, 900);
     } else {
-      displayMessage("Verified", "Saved to Cloud", 1500);
+      displayMessage("Verified", "Saved to Cloud", 700);
     }
-  } else if (httpCode == 404 || httpCode == 403) {
-    // Fingerprint slot exists in sensor, but no active employee bound in backend
-    displayMessage("Access Denied", "No Active Record", 2000);
+    setLed(false, false);
+    // Auto-reset back to ENTER mode after Leaving punch
+    currentMode = "CHECK_IN";
+  } else if (httpCode == 400 || httpCode == 404 || httpCode == 403) {
     setLed(false, true);
-    soundBuzzer(3, 100);
+    soundBuzzer(httpCode == 400 ? 2 : 3, 90);
+    displayMessage(httpCode == 400 ? "Action Blocked!" : "Access Denied", "Check Mode/Staff", 900);
     setLed(false, false);
   } else {
-    // Server or network error
+    setLed(false, true);
+    soundBuzzer(2, 150);
     char errLine[17];
     snprintf(errLine, sizeof(errLine), "HTTP Error: %d", httpCode);
-    displayMessage("Sync Failed!", errLine, 2000);
-    soundBuzzer(2, 200);
+    displayMessage("Sync Failed!", errLine, 900);
+    setLed(false, false);
   }
 
-  displayMessage("Place Finger...", "Apex Solutions");
+  showReadyScreen();
 }
 
 // ==============================================================================
@@ -273,7 +294,7 @@ void sendHeartbeat() {
   if (WiFi.status() != WL_CONNECTED) return;
 
   HTTPClient http;
-  String endpoint = String(BACKEND_BASE_URL) + "/api/hardware/ping";
+  String endpoint = backendBaseUrl + "/api/hardware/ping";
   http.begin(endpoint);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-api-key", DEVICE_API_KEY);
@@ -294,6 +315,27 @@ void sendHeartbeat() {
     String res = http.getString();
     StaticJsonDocument<512> resDoc;
     DeserializationError err = deserializeJson(resDoc, res);
+
+    // Check if the backend pushed updated WiFi / Server IP from Website Settings
+    if (!err && resDoc.containsKey("configUpdate") && !resDoc["configUpdate"].isNull()) {
+      const char* newSsid   = resDoc["configUpdate"]["wifi_ssid"] | "";
+      const char* newPass   = resDoc["configUpdate"]["wifi_password"] | "";
+      const char* newServer = resDoc["configUpdate"]["server_url"] | "";
+
+      if (strlen(newSsid) > 0 && strlen(newServer) > 0) {
+        Serial.println("[OTA Config] Received new WiFi & Server IP from Website!");
+        preferences.begin("biosmart", false);
+        preferences.putString("ssid", newSsid);
+        preferences.putString("pass", newPass);
+        preferences.putString("url", newServer);
+        preferences.end();
+
+        displayMessage("Config Updated!", "Rebooting ESP32", 2000);
+        soundBuzzer(2, 100);
+        http.end();
+        ESP.restart();
+      }
+    }
 
     // Check if the backend has sent a pending enrollment command
     if (!err && resDoc.containsKey("pendingEnrollment") && !resDoc["pendingEnrollment"].isNull()) {
@@ -320,7 +362,7 @@ void handleEnrollmentMode(uint16_t targetSlot, const char* empId, const char* em
   uint8_t result = enrollFingerprint(targetSlot);
 
   HTTPClient http;
-  String endpoint = String(BACKEND_BASE_URL) + "/api/hardware/enroll/complete";
+  String endpoint = backendBaseUrl + "/api/hardware/enroll/complete";
   http.begin(endpoint);
   http.addHeader("Content-Type", "application/json");
   http.addHeader("x-api-key", DEVICE_API_KEY);
@@ -404,10 +446,21 @@ uint8_t enrollFingerprint(uint16_t id) {
 // ==============================================================================
 // HARDWARE INITIALIZATION & UTILITIES
 // ==============================================================================
+void loadNetworkConfig() {
+  preferences.begin("biosmart", true);
+  wifiSSID       = preferences.getString("ssid", DEFAULT_WIFI_SSID);
+  wifiPassword   = preferences.getString("pass", DEFAULT_WIFI_PASSWORD);
+  backendBaseUrl = preferences.getString("url", DEFAULT_BACKEND_URL);
+  preferences.end();
+  Serial.printf("[Config] SSID: %s | Server: %s\n", wifiSSID.c_str(), backendBaseUrl.c_str());
+}
+
 void initHardware() {
   pinMode(PIN_GREEN_LED, OUTPUT);
   pinMode(PIN_RED_LED, OUTPUT);
   pinMode(PIN_BUZZER, OUTPUT);
+  pinMode(PIN_BTN_ENTER, INPUT_PULLUP);
+  pinMode(PIN_BTN_LEAVE, INPUT_PULLUP);
 
   setLed(false, false);
   digitalWrite(PIN_BUZZER, LOW);
@@ -418,15 +471,51 @@ void initHardware() {
   lcd.backlight();
   lcd.clear();
 
-  displayMessage("Apex Biometrics", "System Booting...", 1500);
+  displayMessage("Apex Biometrics", "System Booting...", 1000);
+}
+
+void showReadyScreen() {
+  if (currentMode == "CHECK_IN") {
+    displayMessage("Mode: ENTER (IN)", "Place Finger...");
+  } else {
+    displayMessage("Mode: LEAVE(OUT)", "Place Finger...");
+  }
+}
+
+void checkButtons() {
+  if (digitalRead(PIN_BTN_ENTER) == LOW) {
+    delay(40); // debounce
+    if (digitalRead(PIN_BTN_ENTER) == LOW) {
+      currentMode = "CHECK_IN";
+      Serial.println("[Button 1] Mode switched to ENTER (CHECK_IN)");
+      setLed(true, false);
+      soundBuzzer(1, 80);
+      setLed(false, false);
+      showReadyScreen();
+      while (digitalRead(PIN_BTN_ENTER) == LOW) delay(10);
+    }
+  }
+
+  if (digitalRead(PIN_BTN_LEAVE) == LOW) {
+    delay(40); // debounce
+    if (digitalRead(PIN_BTN_LEAVE) == LOW) {
+      currentMode = "CHECK_OUT";
+      Serial.println("[Button 2] Mode switched to LEAVING (CHECK_OUT)");
+      setLed(false, true);
+      soundBuzzer(2, 80);
+      setLed(false, false);
+      showReadyScreen();
+      while (digitalRead(PIN_BTN_LEAVE) == LOW) delay(10);
+    }
+  }
 }
 
 void connectWiFi() {
-  displayMessage("Connecting WiFi", WIFI_SSID);
-  Serial.printf("[WiFi] Connecting to %s", WIFI_SSID);
+  displayMessage("Connecting WiFi", wifiSSID.c_str());
+  Serial.printf("[WiFi] Connecting to %s", wifiSSID.c_str());
 
   WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
+  WiFi.begin(wifiSSID.c_str(), wifiPassword.c_str());
 
   uint8_t attempts = 0;
   while (WiFi.status() != WL_CONNECTED && attempts < 25) {

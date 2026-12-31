@@ -1,0 +1,190 @@
+openapi: 3.0.3
+info:
+  title: Smart Biometric Attendance & Payroll Management API
+  version: 1.0.0
+  description: Production REST API for Juicy Hut Biometric Attendance & Payroll System (Render + Supabase + Vercel + ESP32).
+servers:
+  - url: https://your-backend.onrender.com/api
+    description: Production Render Server
+  - url: http://localhost:5000/api
+    description: Local Development Server
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    HardwareApiKey:
+      type: apiKey
+      in: header
+      name: x-api-key
+paths:
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Admin login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: admin@system.com }
+                password: { type: string, example: admin123 }
+      responses:
+        '200': { description: Login successful with JWT token }
+        '401': { description: Invalid credentials }
+  /auth/me:
+    get:
+      tags: [Authentication]
+      summary: Get current authenticated admin profile
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Admin profile }
+  /employees:
+    get:
+      tags: [Employees]
+      summary: List employees with search & pagination
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Employee list }
+    post:
+      tags: [Employees]
+      summary: Register a new employee
+      security: [{ BearerAuth: [] }]
+      responses:
+        '201': { description: Employee created }
+  /employees/{id}:
+    get:
+      tags: [Employees]
+      summary: Get employee details & recent attendance
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Employee details }
+    put:
+      tags: [Employees]
+      summary: Update employee details
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Employee updated }
+    delete:
+      tags: [Employees]
+      summary: Delete employee
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Employee deleted }
+  /attendance/biometric:
+    post:
+      tags: [Attendance]
+      summary: Submit ESP32 biometric check-in / check-out scan
+      security: [{ HardwareApiKey: [] }, { BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fingerprint_id]
+              properties:
+                fingerprint_id: { type: integer, example: 1 }
+                mode: { type: string, enum: [CHECK_IN, CHECK_OUT] }
+      responses:
+        '200': { description: Attendance recorded }
+        '404': { description: Fingerprint not recognized }
+  /attendance/today:
+    get:
+      tags: [Attendance]
+      summary: Get today's attendance summary
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Today attendance summary }
+  /attendance/history:
+    get:
+      tags: [Attendance]
+      summary: Get filtered attendance history
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Attendance history list }
+  /attendance/manual:
+    post:
+      tags: [Attendance]
+      summary: Manual attendance entry by admin
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Manual attendance saved }
+  /payroll/generate:
+    post:
+      tags: [Payroll]
+      summary: Generate monthly payroll for active employees
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Payroll generated }
+  /payroll:
+    get:
+      tags: [Payroll]
+      summary: Get payroll records for month/year
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Payroll list }
+  /payroll/payslip/{employee_id}/{month}/{year}:
+    get:
+      tags: [Payroll]
+      summary: Get employee payslip breakdown
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - { name: employee_id, in: path, required: true, schema: { type: string } }
+        - { name: month, in: path, required: true, schema: { type: integer } }
+        - { name: year, in: path, required: true, schema: { type: integer } }
+      responses:
+        '200': { description: Payslip data }
+  /dashboard/summary:
+    get:
+      tags: [Dashboard]
+      summary: Get dashboard KPI cards, 7-day trend, and live feed
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Dashboard summary }
+  /settings:
+    get:
+      tags: [Settings]
+      summary: Get system shift, leave & hardware settings
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Settings object }
+    put:
+      tags: [Settings]
+      summary: Update system settings
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Settings updated }
+  /hardware/ping:
+    post:
+      tags: [Hardware]
+      summary: ESP32 device heartbeat & OTA command/config sync
+      security: [{ HardwareApiKey: [] }]
+      responses:
+        '200': { description: Heartbeat acknowledged }
+  /hardware/enroll/start:
+    post:
+      tags: [Hardware]
+      summary: Trigger remote fingerprint enrollment on ESP32
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Enrollment triggered }

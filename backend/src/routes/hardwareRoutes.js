@@ -7,7 +7,10 @@ import {
   cancelEnrollment,
   getEnrollmentStatus,
   handleDevicePing,
-  getHardwareStatus
+  getHardwareStatus,
+  getHardwareConfig,
+  updateHardwareConfig,
+  downloadConfiguredFirmware
 } from '../controllers/hardwareController.js';
 import { verifyHardwareOrAdmin } from '../middleware/apiKey.js';
 import { authenticateAdmin } from '../middleware/auth.js';
@@ -25,7 +28,10 @@ router.post('/enroll/complete', verifyHardwareOrAdmin, completeEnrollment);
 router.post('/enroll/cancel', authenticateAdmin, cancelEnrollment);
 router.get('/enroll/status', authenticateAdmin, getEnrollmentStatus);
 
-// Device status for frontend
+// Device status & WiFi/IP config for frontend
 router.get('/status', authenticateAdmin, getHardwareStatus);
+router.get('/config', authenticateAdmin, getHardwareConfig);
+router.put('/config', authenticateAdmin, updateHardwareConfig);
+router.get('/firmware', authenticateAdmin, downloadConfiguredFirmware);
 
 export default router;

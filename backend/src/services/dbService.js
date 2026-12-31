@@ -8,6 +8,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DATA_DIR = path.join(__dirname, '../../data');
 const LOCAL_DB_FILE = path.join(DATA_DIR, 'local_db.json');
+const SHIFT_LEAVE_FILE = path.join(DATA_DIR, 'shift_and_leave_config.json');
 
 // Initial seed data with verified bcrypt hash for admin123
 const getInitialSeed = () => {
@@ -236,6 +237,40 @@ const writeLocalDB = (data) => {
   }
 };
 
+const isUUID = (val) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(val || ''));
+
+const readShiftLeaveConfig = () => {
+  const defaults = { shop_leave_days: ['Sunday'], employeeShifts: {} };
+  try {
+    if (!fs.existsSync(SHIFT_LEAVE_FILE)) {
+      fs.writeFileSync(SHIFT_LEAVE_FILE, JSON.stringify(defaults, null, 2));
+      return defaults;
+    }
+    return { ...defaults, ...JSON.parse(fs.readFileSync(SHIFT_LEAVE_FILE, 'utf-8')) };
+  } catch (err) {
+    return defaults;
+  }
+};
+
+const writeShiftLeaveConfig = (cfg) => {
+  try {
+    fs.writeFileSync(SHIFT_LEAVE_FILE, JSON.stringify(cfg, null, 2));
+  } catch (err) {
+    console.error('Error writing shift/leave config:', err);
+  }
+};
+
+const attachEmployeeShift = (emp, cfg) => {
+  if (!emp) return emp;
+  const shift = cfg.employeeShifts?.[emp.employee_id];
+  return {
+    ...emp,
+    entry_time: shift?.entry_time || emp.entry_time || '09:00',
+    exit_time: shift?.exit_time || emp.exit_time || '18:00',
+    work_type: shift?.work_type || emp.work_type || 'full_time'
+  };
+};
+
 export const dbService = {
   isRemote: () => isSupabaseConfigured(),
 
@@ -315,6 +350,7 @@ export const dbService = {
   // SETTINGS
   // --------------------------------------------------------------------------
   async getSettings() {
+    const cfg = readShiftLeaveConfig();
     if (isSupabaseConfigured()) {
       try {
         const { data, error } = await getSupabase()
@@ -322,16 +358,25 @@ export const dbService = {
           .select('*')
           .limit(1)
           .maybeSingle();
-        if (!error && data) return data;
+        if (!error && data) {
+          return { ...data, shop_leave_days: cfg.shop_leave_days || data.shop_leave_days || ['Sunday'] };
+        }
       } catch (err) {
         console.warn('[Database] Remote warning getSettings:', err.message);
       }
     }
     const db = readLocalDB();
-    return db.settings;
+    return { ...db.settings, shop_leave_days: cfg.shop_leave_days || ['Sunday'] };
   },
 
   async updateSettings(settingsData) {
+    const { shop_leave_days, ...dbSettingsData } = settingsData;
+    const cfg = readShiftLeaveConfig();
+    if (Array.isArray(shop_leave_days)) {
+      cfg.shop_leave_days = shop_leave_days;
+      writeShiftLeaveConfig(cfg);
+    }
+
     if (isSupabaseConfigured()) {
       try {
         const existing = await this.getSettings();
@@ -339,32 +384,35 @@ export const dbService = {
         if (existing && existing.id) {
           res = await getSupabase()
             .from('settings')
-            .update(settingsData)
+            .update(dbSettingsData)
             .eq('id', existing.id)
             .select()
             .single();
         } else {
           res = await getSupabase()
             .from('settings')
-            .insert([settingsData])
+            .insert([dbSettingsData])
             .select()
             .single();
         }
-        if (!res.error && res.data) return res.data;
+        if (!res.error && res.data) {
+          return { ...res.data, shop_leave_days: cfg.shop_leave_days };
+        }
       } catch (err) {
         console.warn('[Database] Remote warning updateSettings:', err.message);
       }
     }
     const db = readLocalDB();
-    db.settings = { ...db.settings, ...settingsData, updated_at: new Date().toISOString() };
+    db.settings = { ...db.settings, ...dbSettingsData, updated_at: new Date().toISOString() };
     writeLocalDB(db);
-    return db.settings;
+    return { ...db.settings, shop_leave_days: cfg.shop_leave_days };
   },
 
   // --------------------------------------------------------------------------
   // EMPLOYEES
   // --------------------------------------------------------------------------
   async getEmployees(filter = {}) {
+    const cfg = readShiftLeaveConfig();
     if (isSupabaseConfigured()) {
       try {
         let query = getSupabase().from('employees').select('*').order('created_at', { ascending: false });
@@ -372,7 +420,7 @@ export const dbService = {
         if (filter.department) query = query.eq('department', filter.department);
         if (filter.salary_type) query = query.eq('salary_type', filter.salary_type);
         const { data, error } = await query;
-        if (!error && data && data.length > 0) return data;
+        if (!error && data && data.length > 0) return data.map(e => attachEmployeeShift(e, cfg));
       } catch (err) {
         console.warn('[Database] Remote warning getEmployees:', err.message);
       }
@@ -391,27 +439,31 @@ export const dbService = {
         (e.department && e.department.toLowerCase().includes(q))
       );
     }
-    return result;
+    return result.map(e => attachEmployeeShift(e, cfg));
   },
 
   async getEmployeeById(id) {
+    const cfg = readShiftLeaveConfig();
     if (isSupabaseConfigured()) {
       try {
+        const col = isUUID(id) ? 'id' : 'employee_id';
         const { data, error } = await getSupabase()
           .from('employees')
           .select('*')
-          .or(`id.eq.${id},employee_id.eq.${id}`)
+          .eq(col, id)
           .maybeSingle();
-        if (!error && data) return data;
+        if (!error && data) return attachEmployeeShift(data, cfg);
       } catch (err) {
         console.warn('[Database] Remote warning getEmployeeById:', err.message);
       }
     }
     const db = readLocalDB();
-    return db.employees.find(e => e.id === id || e.employee_id === id) || null;
+    const emp = db.employees.find(e => e.id === id || e.employee_id === id) || null;
+    return attachEmployeeShift(emp, cfg);
   },
 
   async getEmployeeByFingerprintId(fingerprintId) {
+    const cfg = readShiftLeaveConfig();
     const fid = parseInt(fingerprintId, 10);
     if (isSupabaseConfigured()) {
       try {
@@ -420,13 +472,14 @@ export const dbService = {
           .select('*')
           .eq('fingerprint_id', fid)
           .maybeSingle();
-        if (!error && data) return data;
+        if (!error && data) return attachEmployeeShift(data, cfg);
       } catch (err) {
         console.warn('[Database] Remote warning getEmployeeByFingerprintId:', err.message);
       }
     }
     const db = readLocalDB();
-    return db.employees.find(e => parseInt(e.fingerprint_id, 10) === fid) || null;
+    const emp = db.employees.find(e => parseInt(e.fingerprint_id, 10) === fid) || null;
+    return attachEmployeeShift(emp, cfg);
   },
 
   async getNextFingerprintId() {
@@ -439,14 +492,25 @@ export const dbService = {
   },
 
   async createEmployee(employeeData) {
+    const { entry_time, exit_time, work_type, ...dbEmpData } = employeeData;
+    const cfg = readShiftLeaveConfig();
+    if (entry_time || exit_time || work_type) {
+      cfg.employeeShifts[employeeData.employee_id] = {
+        entry_time: entry_time || '09:00',
+        exit_time: exit_time || '18:00',
+        work_type: work_type || 'full_time'
+      };
+      writeShiftLeaveConfig(cfg);
+    }
+
     if (isSupabaseConfigured()) {
       try {
         const { data, error } = await getSupabase()
           .from('employees')
-          .insert([employeeData])
+          .insert([dbEmpData])
           .select()
           .single();
-        if (!error && data) return data;
+        if (!error && data) return attachEmployeeShift(data, cfg);
       } catch (err) {
         console.warn('[Database] Remote warning createEmployee, saving locally:', err.message);
       }
@@ -460,19 +524,33 @@ export const dbService = {
     };
     db.employees.unshift(newEmp);
     writeLocalDB(db);
-    return newEmp;
+    return attachEmployeeShift(newEmp, cfg);
   },
 
   async updateEmployee(id, updateData) {
+    const { entry_time, exit_time, work_type, ...dbUpdateData } = updateData;
+    const cfg = readShiftLeaveConfig();
+    const existingEmp = await this.getEmployeeById(id);
+    if (existingEmp && (entry_time !== undefined || exit_time !== undefined || work_type !== undefined)) {
+      const prev = cfg.employeeShifts[existingEmp.employee_id] || {};
+      cfg.employeeShifts[existingEmp.employee_id] = {
+        entry_time: entry_time || prev.entry_time || '09:00',
+        exit_time: exit_time || prev.exit_time || '18:00',
+        work_type: work_type || prev.work_type || 'full_time'
+      };
+      writeShiftLeaveConfig(cfg);
+    }
+
     if (isSupabaseConfigured()) {
       try {
+        const col = isUUID(id) ? 'id' : 'employee_id';
         const { data, error } = await getSupabase()
           .from('employees')
-          .update(updateData)
-          .or(`id.eq.${id},employee_id.eq.${id}`)
+          .update(dbUpdateData)
+          .eq(col, id)
           .select()
           .single();
-        if (!error && data) return data;
+        if (!error && data) return attachEmployeeShift(data, cfg);
       } catch (err) {
         console.warn('[Database] Remote warning updateEmployee:', err.message);
       }
@@ -486,16 +564,17 @@ export const dbService = {
       updated_at: new Date().toISOString()
     };
     writeLocalDB(db);
-    return db.employees[idx];
+    return attachEmployeeShift(db.employees[idx], cfg);
   },
 
   async deleteEmployee(id) {
     if (isSupabaseConfigured()) {
       try {
+        const col = isUUID(id) ? 'id' : 'employee_id';
         await getSupabase()
           .from('employees')
           .delete()
-          .or(`id.eq.${id},employee_id.eq.${id}`);
+          .eq(col, id);
       } catch (err) {
         console.warn('[Database] Remote warning deleteEmployee:', err.message);
       }

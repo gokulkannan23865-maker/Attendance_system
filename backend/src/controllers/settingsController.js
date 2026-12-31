@@ -25,6 +25,7 @@ export const updateSettings = async (req, res, next) => {
       half_day_hours,
       full_day_hours,
       default_monthly_working_days,
+      shop_leave_days,
       currency,
       device_api_key
     } = req.body;
@@ -40,6 +41,7 @@ export const updateSettings = async (req, res, next) => {
       ...(half_day_hours !== undefined && { half_day_hours: parseFloat(half_day_hours) }),
       ...(full_day_hours !== undefined && { full_day_hours: parseFloat(full_day_hours) }),
       ...(default_monthly_working_days !== undefined && { default_monthly_working_days: parseInt(default_monthly_working_days, 10) }),
+      ...(Array.isArray(shop_leave_days) && { shop_leave_days }),
       ...(currency && { currency }),
       ...(device_api_key && { device_api_key })
     };

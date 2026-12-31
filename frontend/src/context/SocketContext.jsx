@@ -44,11 +44,11 @@ export const SocketProvider = ({ children }) => {
           <div className="flex items-center gap-3">
             <span className="text-xl">{statusEmoji}</span>
             <div>
-              <p className="font-semibold text-sm text-slate-900 dark:text-white">
+              <p className="font-semibold text-sm text-stone-900 dark:text-white">
                 {data.employee?.name || 'Employee'} {actionText}
               </p>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                Status: <span className="font-medium text-blue-600 dark:text-blue-400">{data.attendance?.status}</span> • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              <p className="text-xs text-stone-500 dark:text-stone-400">
+                Status: <span className="font-medium text-amber-600 dark:text-amber-400">{data.attendance?.status}</span> • {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </p>
             </div>
           </div>

@@ -83,7 +83,6 @@ export default function Reports() {
           'Month/Year': `${p.month}/${p.year}`,
           'Employee ID': p.employee_id,
           'Employee Name': p.employees?.name || 'N/A',
-          'Department': p.employees?.department || 'N/A',
           'Salary Model': p.salary_type,
           'Base Salary': p.base_salary,
           'Present Days': p.present_days,
@@ -97,7 +96,6 @@ export default function Reports() {
           'Date': r.date,
           'Employee ID': r.employee_id,
           'Employee Name': r.employees?.name || 'N/A',
-          'Department': r.employees?.department || 'N/A',
           'Check In': r.check_in ? new Date(r.check_in).toLocaleTimeString() : '-',
           'Check Out': r.check_out ? new Date(r.check_out).toLocaleTimeString() : '-',
           'Working Hours': r.working_hours || 0,
@@ -133,7 +131,6 @@ export default function Reports() {
         const tableRows = reportData.map(p => [
           p.employee_id,
           p.employees?.name || 'N/A',
-          p.employees?.department || 'N/A',
           `${p.present_days}P / ${p.half_days}H / ${p.absent_days}A`,
           `INR ${p.net_salary}`,
           p.status
@@ -141,17 +138,16 @@ export default function Reports() {
 
         autoTable(doc, {
           startY: 32,
-          head: [['Emp ID', 'Name', 'Department', 'Attendance', 'Net Salary', 'Status']],
+          head: [['Emp ID', 'Name', 'Attendance', 'Net Salary', 'Status']],
           body: tableRows,
           theme: 'striped',
-          headStyles: { fillColor: [37, 99, 235] }
+          headStyles: { fillColor: [245, 158, 11] }
         });
       } else {
         const tableRows = reportData.map(r => [
           r.date,
           r.employee_id,
           r.employees?.name || 'N/A',
-          r.employees?.department || 'N/A',
           r.check_in ? new Date(r.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
           r.check_out ? new Date(r.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-',
           `${r.working_hours || 0}h`,
@@ -160,10 +156,10 @@ export default function Reports() {
 
         autoTable(doc, {
           startY: 32,
-          head: [['Date', 'Emp ID', 'Name', 'Department', 'In', 'Out', 'Hours', 'Status']],
+          head: [['Date', 'Emp ID', 'Name', 'In', 'Out', 'Hours', 'Status']],
           body: tableRows,
           theme: 'striped',
-          headStyles: { fillColor: [37, 99, 235] }
+          headStyles: { fillColor: [245, 158, 11] }
         });
       }
 
@@ -179,10 +175,10 @@ export default function Reports() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-black text-slate-800 dark:text-white tracking-tight">
+          <h2 className="text-2xl font-black text-stone-800 dark:text-white tracking-tight">
             Compliance & Audit Reports
           </h2>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-stone-400 mt-0.5">
             Export comprehensive daily, weekly, monthly, and payroll logs to PDF, Excel, or Print
           </p>
         </div>
@@ -190,9 +186,9 @@ export default function Reports() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-700 transition-all shadow-sm"
+            className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl font-bold text-xs text-stone-700 dark:text-stone-200 bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 hover:bg-stone-50 dark:hover:bg-stone-700 transition-all shadow-sm"
           >
-            <Printer className="w-4 h-4 text-slate-500" />
+            <Printer className="w-4 h-4 text-stone-500" />
             <span>Print</span>
           </button>
 
@@ -215,7 +211,7 @@ export default function Reports() {
       </div>
 
       {/* Report Type Selector Tabs */}
-      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-slate-200/60 dark:bg-slate-800/60 backdrop-blur-md">
+      <div className="flex flex-wrap items-center gap-2 p-1.5 rounded-2xl bg-stone-200/60 dark:bg-stone-800/60 backdrop-blur-md">
         {[
           { id: 'daily', label: 'Daily Attendance' },
           { id: 'weekly', label: 'Weekly Summary' },
@@ -228,8 +224,8 @@ export default function Reports() {
             onClick={() => setReportType(tab.id)}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${
               reportType === tab.id
-                ? 'bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-md'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                ? 'bg-white dark:bg-stone-900 text-amber-600 dark:text-amber-400 shadow-md'
+                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-white'
             }`}
           >
             {tab.label}
@@ -238,46 +234,28 @@ export default function Reports() {
       </div>
 
       {/* Filters Bar */}
-      <div className="glass-card rounded-2xl p-4 bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+      <div className="glass-card rounded-2xl p-4 bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+            <label className="block text-[11px] font-semibold text-stone-500 mb-1">
               Target Period / Date:
             </label>
             <input
               type="date"
               value={targetDate}
               onChange={(e) => setTargetDate(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:ring-2 focus:ring-amber-500"
             />
           </div>
 
           <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-              Filter by Department:
-            </label>
-            <select
-              value={selectedDept}
-              onChange={(e) => setSelectedDept(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">All Departments</option>
-              <option value="Production">Production</option>
-              <option value="Quality Assurance">Quality Assurance</option>
-              <option value="Maintenance">Maintenance</option>
-              <option value="Logistics">Logistics</option>
-              <option value="Administration">Administration</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-[11px] font-semibold text-slate-500 mb-1">
+            <label className="block text-[11px] font-semibold text-stone-500 mb-1">
               Specific Employee:
             </label>
             <select
               value={selectedEmployeeId}
               onChange={(e) => setSelectedEmployeeId(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white focus:ring-2 focus:ring-blue-500"
+              className="w-full px-3 py-2 rounded-xl text-xs bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-stone-800 dark:text-white focus:ring-2 focus:ring-amber-500"
             >
               <option value="">All Employees</option>
               {employees.map(e => (
@@ -291,26 +269,25 @@ export default function Reports() {
       </div>
 
       {/* Report Results Table */}
-      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-slate-900/80 backdrop-blur-xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+      <div className="glass-card rounded-3xl overflow-hidden bg-white/80 dark:bg-stone-900/80 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
         {loading ? (
           <div className="p-6">
             <LoadingSkeleton count={6} type="table" />
           </div>
         ) : reportData.length === 0 ? (
           <div className="text-center py-16 px-4">
-            <BarChart3 className="w-12 h-12 text-slate-300 dark:text-slate-700 mx-auto mb-3" />
-            <h4 className="text-sm font-bold text-slate-700 dark:text-slate-200">No records found for specified filter</h4>
-            <p className="text-xs text-slate-400 mt-1">Try broadening the date period or changing the employee filter.</p>
+            <BarChart3 className="w-12 h-12 text-stone-300 dark:text-stone-700 mx-auto mb-3" />
+            <h4 className="text-sm font-bold text-stone-700 dark:text-stone-200">No records found for specified filter</h4>
+            <p className="text-xs text-stone-400 mt-1">Try broadening the date period or changing the employee filter.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             {reportType === 'payroll' ? (
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold border-b border-stone-200 dark:border-stone-800">
                   <tr>
                     <th className="px-5 py-3.5">Month/Year</th>
                     <th className="px-5 py-3.5">Employee</th>
-                    <th className="px-5 py-3.5">Department</th>
                     <th className="px-5 py-3.5">Structure</th>
                     <th className="px-5 py-3.5">Present</th>
                     <th className="px-5 py-3.5">Half Days</th>
@@ -319,19 +296,18 @@ export default function Reports() {
                     <th className="px-5 py-3.5">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                   {reportData.map((p) => (
-                    <tr key={p.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                    <tr key={p.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
                       <td className="px-5 py-3.5 font-medium">{p.month}/{p.year}</td>
-                      <td className="px-5 py-3.5 font-bold text-slate-800 dark:text-white">
+                      <td className="px-5 py-3.5 font-bold text-stone-800 dark:text-white">
                         {p.employees?.name} ({p.employee_id})
                       </td>
-                      <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{p.employees?.department}</td>
                       <td className="px-5 py-3.5 uppercase font-semibold text-[10px]">{p.salary_type}</td>
                       <td className="px-5 py-3.5 text-emerald-600 font-bold">{p.present_days}</td>
-                      <td className="px-5 py-3.5 text-blue-600 font-bold">{p.half_days}</td>
+                      <td className="px-5 py-3.5 text-amber-600 font-bold">{p.half_days}</td>
                       <td className="px-5 py-3.5 text-rose-600 font-bold">{p.absent_days}</td>
-                      <td className="px-5 py-3.5 font-black text-slate-900 dark:text-white">₹{Number(p.net_salary).toLocaleString()}</td>
+                      <td className="px-5 py-3.5 font-black text-stone-900 dark:text-white">₹{Number(p.net_salary).toLocaleString()}</td>
                       <td className="px-5 py-3.5">
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           p.status === 'Paid' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
@@ -345,33 +321,31 @@ export default function Reports() {
               </table>
             ) : (
               <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 dark:bg-slate-800/60 text-slate-500 font-semibold border-b border-slate-200 dark:border-slate-800">
+                <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold border-b border-stone-200 dark:border-stone-800">
                   <tr>
                     <th className="px-5 py-3.5">Date</th>
                     <th className="px-5 py-3.5">Employee ID</th>
                     <th className="px-5 py-3.5">Employee Name</th>
-                    <th className="px-5 py-3.5">Department</th>
                     <th className="px-5 py-3.5">Check In</th>
                     <th className="px-5 py-3.5">Check Out</th>
                     <th className="px-5 py-3.5">Hours</th>
                     <th className="px-5 py-3.5">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                   {reportData.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                    <tr key={r.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40">
                       <td className="px-5 py-3.5 font-medium">{r.date}</td>
-                      <td className="px-5 py-3.5 font-mono text-slate-400">{r.employee_id}</td>
-                      <td className="px-5 py-3.5 font-bold text-slate-800 dark:text-white">{r.employees?.name}</td>
-                      <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">{r.employees?.department}</td>
+                      <td className="px-5 py-3.5 font-mono text-stone-400">{r.employee_id}</td>
+                      <td className="px-5 py-3.5 font-bold text-stone-800 dark:text-white">{r.employees?.name}</td>
                       <td className="px-5 py-3.5">{r.check_in ? new Date(r.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
                       <td className="px-5 py-3.5">{r.check_out ? new Date(r.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}</td>
-                      <td className="px-5 py-3.5 font-bold text-blue-600">{r.working_hours}h</td>
+                      <td className="px-5 py-3.5 font-bold text-amber-600">{r.working_hours}h</td>
                       <td className="px-5 py-3.5">
                         <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           r.status === 'Present' ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400' :
                           r.status === 'Late' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400' :
-                          r.status === 'Half Day' ? 'bg-blue-100 text-blue-700 dark:bg-blue-950/60 dark:text-blue-400' :
+                          r.status === 'Half Day' ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400' :
                           'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400'
                         }`}>
                           {r.status}

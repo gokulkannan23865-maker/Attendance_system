@@ -40,7 +40,7 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
         head: [['Field', 'Details', 'Field', 'Details']],
         body: [
           ['Employee Name', employee?.name || 'N/A', 'Employee ID', employee?.employee_id || 'N/A'],
-          ['Department', employee?.department || 'N/A', 'Salary Structure', `${salaryBreakdown?.salaryType?.toUpperCase()} WAGE`],
+          ['Work Type', employee?.work_type === 'part_time' ? 'Part Time' : 'Full Time', 'Salary Structure', `${salaryBreakdown?.salaryType?.toUpperCase()} WAGE`],
           ['Base Wage Rate', `${curr} ${Number(salaryBreakdown?.baseRate || 0).toLocaleString()}`, 'Joining Date', employee?.joining_date || 'N/A']
         ],
         theme: 'striped',
@@ -146,57 +146,57 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
     >
       <div className="space-y-6">
         {/* Printable Payslip Card */}
-        <div id="printable-payslip" className="p-6 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 shadow-sm space-y-6">
+        <div id="printable-payslip" className="p-6 rounded-2xl bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 shadow-sm space-y-6">
           {/* Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-200 dark:border-slate-800 gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-stone-200 dark:border-stone-800 gap-3">
             <div>
-              <h2 className="text-xl font-black text-slate-900 dark:text-white tracking-tight">
+              <h2 className="text-xl font-black text-stone-900 dark:text-white tracking-tight">
                 {company?.name || 'Apex Industrial Solutions'}
               </h2>
-              <p className="text-xs text-slate-500 mt-0.5">{company?.address}</p>
-              <p className="text-xs text-slate-400">{company?.phone} • {company?.email}</p>
+              <p className="text-xs text-stone-500 mt-0.5">{company?.address}</p>
+              <p className="text-xs text-stone-400">{company?.phone} • {company?.email}</p>
             </div>
             <div className="text-left sm:text-right">
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300">
+              <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300">
                 Payslip: {period?.monthName} {period?.year}
               </span>
-              <p className="text-xs text-slate-400 mt-1">Generated automatically</p>
+              <p className="text-xs text-stone-400 mt-1">Generated automatically</p>
             </div>
           </div>
 
           {/* Employee & Attendance Grid */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <span className="text-slate-400 font-medium">Employee Name:</span>
-              <p className="font-bold text-slate-800 dark:text-slate-100 text-sm mt-0.5">{employee?.name}</p>
+              <span className="text-stone-400 font-medium">Employee Name:</span>
+              <p className="font-bold text-stone-800 dark:text-stone-100 text-sm mt-0.5">{employee?.name}</p>
             </div>
             <div>
-              <span className="text-slate-400 font-medium">Employee ID:</span>
-              <p className="font-bold text-slate-800 dark:text-slate-100 text-sm mt-0.5">{employee?.employee_id}</p>
+              <span className="text-stone-400 font-medium">Employee ID:</span>
+              <p className="font-bold text-stone-800 dark:text-stone-100 text-sm mt-0.5">{employee?.employee_id}</p>
             </div>
             <div>
-              <span className="text-slate-400 font-medium">Department:</span>
-              <p className="font-bold text-slate-800 dark:text-slate-100 text-sm mt-0.5">{employee?.department}</p>
+              <span className="text-stone-400 font-medium">Work Type:</span>
+              <p className="font-bold text-stone-800 dark:text-stone-100 text-sm mt-0.5">{employee?.work_type === 'part_time' ? 'Part Time' : 'Full Time'}</p>
             </div>
             <div>
-              <span className="text-slate-400 font-medium">Salary Model:</span>
-              <p className="font-bold text-blue-600 dark:text-blue-400 text-sm capitalize mt-0.5">{salaryBreakdown?.salaryType} Wage</p>
+              <span className="text-stone-400 font-medium">Salary Model:</span>
+              <p className="font-bold text-amber-600 dark:text-amber-400 text-sm capitalize mt-0.5">{salaryBreakdown?.salaryType} Wage</p>
             </div>
           </div>
 
           {/* Metrics Pills */}
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-slate-50 dark:bg-slate-900/50 border border-slate-200/60 dark:border-slate-800/60 text-center">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 p-4 rounded-xl bg-stone-50 dark:bg-stone-900/50 border border-stone-200/60 dark:border-stone-800/60 text-center">
             <div>
-              <p className="text-[11px] text-slate-400 uppercase font-semibold">Working Days</p>
-              <p className="text-lg font-bold text-slate-800 dark:text-slate-200">{salaryBreakdown?.workingDays}</p>
+              <p className="text-[11px] text-stone-400 uppercase font-semibold">Working Days</p>
+              <p className="text-lg font-bold text-stone-800 dark:text-stone-200">{salaryBreakdown?.workingDays}</p>
             </div>
             <div>
               <p className="text-[11px] text-emerald-600 dark:text-emerald-400 uppercase font-semibold">Present Days</p>
               <p className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{salaryBreakdown?.presentDays}</p>
             </div>
             <div>
-              <p className="text-[11px] text-blue-500 uppercase font-semibold">Half Days</p>
-              <p className="text-lg font-bold text-blue-600 dark:text-blue-400">{salaryBreakdown?.halfDays}</p>
+              <p className="text-[11px] text-amber-500 uppercase font-semibold">Half Days</p>
+              <p className="text-lg font-bold text-amber-600 dark:text-amber-400">{salaryBreakdown?.halfDays}</p>
             </div>
             <div>
               <p className="text-[11px] text-amber-500 uppercase font-semibold">Late Punches</p>
@@ -209,9 +209,9 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
           </div>
 
           {/* Breakdown Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+          <div className="overflow-x-auto rounded-xl border border-stone-200 dark:border-stone-800">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-semibold">
+              <thead className="bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300 font-semibold">
                 <tr>
                   <th className="px-4 py-2.5">Earnings Item</th>
                   <th className="px-4 py-2.5 text-right">Amount</th>
@@ -219,7 +219,7 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
                   <th className="px-4 py-2.5 text-right">Amount</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
                 <tr>
                   <td className="px-4 py-2.5">
                     Calculated Base Wage ({salaryBreakdown?.salaryType === 'daily' ? `${salaryBreakdown?.presentDays + salaryBreakdown?.halfDays*0.5} days @ ${curr}${salaryBreakdown?.baseRate}` : 'Monthly Rate'})
@@ -240,12 +240,12 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
                   <td className="px-4 py-2.5">-</td>
                   <td className="px-4 py-2.5 text-right">-</td>
                 </tr>
-                <tr className="bg-slate-50 dark:bg-slate-800/40 font-bold">
-                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">Total Gross Earnings</td>
-                  <td className="px-4 py-2.5 text-right text-slate-800 dark:text-white">
+                <tr className="bg-stone-50 dark:bg-stone-800/40 font-bold">
+                  <td className="px-4 py-2.5 text-stone-700 dark:text-stone-200">Total Gross Earnings</td>
+                  <td className="px-4 py-2.5 text-right text-stone-800 dark:text-white">
                     {curr}{(Number(salaryBreakdown?.calculatedSalary) + Number(salaryBreakdown?.bonus)).toLocaleString()}
                   </td>
-                  <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">Total Deductions</td>
+                  <td className="px-4 py-2.5 text-stone-700 dark:text-stone-200">Total Deductions</td>
                   <td className="px-4 py-2.5 text-right text-rose-600">
                     {curr}{Number(salaryBreakdown?.deductions).toLocaleString()}
                   </td>
@@ -277,17 +277,17 @@ export default function PayslipModal({ isOpen, onClose, payslipData }) {
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex items-center justify-end gap-3 pt-3 border-t border-stone-100 dark:border-stone-800">
           <button
             onClick={() => window.print()}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+            className="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition-colors"
           >
             <Printer className="w-4 h-4" />
             <span>Print</span>
           </button>
           <button
             onClick={handleDownloadPdf}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 shadow-lg shadow-blue-600/30 transition-all"
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold text-stone-950 bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 shadow-lg shadow-amber-500/25 transition-all"
           >
             <Download className="w-4 h-4" />
             <span>Download Official PDF</span>

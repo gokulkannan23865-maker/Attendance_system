@@ -53,8 +53,8 @@ export default function PayrollDonutChart({ paid = 0, pending = 0, currency = 'â
     <div className="relative w-full h-64 flex items-center justify-center">
       <Doughnut data={data} options={options} />
       <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none pb-6">
-        <span className="text-[11px] font-semibold uppercase text-slate-400">Total Payroll</span>
-        <span className="text-xl font-black text-slate-800 dark:text-white">
+        <span className="text-[11px] font-semibold uppercase text-stone-400">Total Payroll</span>
+        <span className="text-xl font-black text-stone-800 dark:text-white">
           {currency}{total.toLocaleString()}
         </span>
       </div>
