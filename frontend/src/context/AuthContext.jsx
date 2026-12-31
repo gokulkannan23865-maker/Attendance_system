@@ -7,6 +7,7 @@ const AuthContext = createContext();
 export const AuthProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [showWelcomeSplash, setShowWelcomeSplash] = useState(false);
 
   useEffect(() => {
     const checkAuth = async () => {
@@ -40,6 +41,10 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem('token', res.data.token);
         localStorage.setItem('admin', JSON.stringify(res.data.admin));
         setAdmin(res.data.admin);
+        setShowWelcomeSplash(true);
+        setTimeout(() => {
+          setShowWelcomeSplash(false);
+        }, 1450);
         toast.success(`Welcome back, ${res.data.admin.name}!`);
         return { success: true };
       }
@@ -65,7 +70,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ admin, isAuthenticated: !!admin, loading, login, logout }}>
+    <AuthContext.Provider value={{ admin, isAuthenticated: !!admin, loading, showWelcomeSplash, login, logout }}>
       {children}
     </AuthContext.Provider>
   );

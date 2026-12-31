@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Toaster } from 'react-hot-toast';
+import { CheckCircle2 } from 'lucide-react';
 import Sidebar from './components/common/Sidebar';
 import Navbar from './components/common/Navbar';
 import MobileBottomNav from './components/common/MobileBottomNav';
@@ -95,7 +96,7 @@ function ProtectedLayout() {
 }
 
 export default function App() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, showWelcomeSplash } = useAuth();
   const { theme } = useTheme();
 
   if (loading) {
@@ -125,6 +126,72 @@ export default function App() {
           }
         }}
       />
+
+      <AnimatePresence>
+        {showWelcomeSplash && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.4 }}
+            className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-stone-950/95 backdrop-blur-2xl text-white"
+          >
+            <div className="relative flex flex-col items-center text-center px-6">
+              <motion.div
+                initial={{ scale: 0.6, opacity: 0 }}
+                animate={{ scale: [1, 1.35, 1.2], opacity: [0.6, 0.25, 0] }}
+                transition={{ duration: 1.2, repeat: Infinity, ease: 'easeOut' }}
+                className="absolute w-32 h-32 rounded-full bg-amber-400/40 blur-xl"
+              />
+              <motion.div
+                initial={{ scale: 0.4, rotate: -18, opacity: 0 }}
+                animate={{ scale: 1, rotate: 0, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 260, damping: 18 }}
+                className="relative w-24 h-24 rounded-full bg-white p-1 shadow-2xl shadow-amber-500/40 ring-4 ring-amber-400/70 overflow-hidden mb-5"
+              >
+                <img
+                  src="/assets/juicy-hut-logo.png"
+                  alt="Juicy Hut"
+                  className="w-full h-full object-contain rounded-full"
+                />
+              </motion.div>
+              <motion.div
+                initial={{ opacity: 0, y: 12 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.15, duration: 0.4 }}
+                className="flex items-center gap-2 text-emerald-400 text-xs font-bold uppercase tracking-widest mb-1"
+              >
+                <CheckCircle2 className="w-4 h-4" />
+                <span>Authenticated</span>
+              </motion.div>
+              <motion.h2
+                initial={{ opacity: 0, y: 14 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.25, duration: 0.45 }}
+                className="font-display text-4xl sm:text-5xl font-bold tracking-wide bg-gradient-to-r from-amber-300 via-yellow-200 to-orange-400 bg-clip-text text-transparent"
+              >
+                Welcome to Juicy Hut
+              </motion.h2>
+              <motion.p
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ delay: 0.35, duration: 0.4 }}
+                className="text-xs text-stone-400 mt-2"
+              >
+                Opening Staff Attendance & Payroll Center...
+              </motion.p>
+              <div className="w-56 h-1.5 bg-stone-800 rounded-full overflow-hidden mt-5">
+                <motion.div
+                  initial={{ width: '0%' }}
+                  animate={{ width: '100%' }}
+                  transition={{ duration: 1.15, ease: [0.22, 1, 0.36, 1] }}
+                  className="h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full"
+                />
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Routes>
         <Route
