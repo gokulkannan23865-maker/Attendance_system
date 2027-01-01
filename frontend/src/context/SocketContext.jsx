@@ -1,10 +1,17 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io } from 'socket.io-client';
 import toast from 'react-hot-toast';
+import api from '../services/api';
 
 const SocketContext = createContext();
 
-const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
+const SOCKET_URL =
+  import.meta.env.VITE_SOCKET_URL ||
+  (import.meta.env.VITE_API_URL
+    ? import.meta.env.VITE_API_URL.replace(/\/api\/?$/, '')
+    : (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+        ? 'https://attendance-api-ievc.onrender.com'
+        : 'http://localhost:5000'));
 
 export const SocketProvider = ({ children }) => {
   const [socket, setSocket] = useState(null);
@@ -14,9 +21,24 @@ export const SocketProvider = ({ children }) => {
   const [deviceStatus, setDeviceStatus] = useState({ isOnline: false });
 
   useEffect(() => {
+    const fetchHardwareStatus = async () => {
+      if (!localStorage.getItem('token')) return;
+      try {
+        const res = await api.get('/hardware/status');
+        if (res.data?.success && res.data?.device) {
+          setDeviceStatus(res.data.device);
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    };
+
+    fetchHardwareStatus();
+    const statusTimer = setInterval(fetchHardwareStatus, 10000);
+
     const socketInstance = io(SOCKET_URL, {
       transports: ['websocket', 'polling'],
-      reconnectionAttempts: 10,
+      reconnectionAttempts: Infinity,
       reconnectionDelay: 2000
     });
 
@@ -71,6 +93,7 @@ export const SocketProvider = ({ children }) => {
     setSocket(socketInstance);
 
     return () => {
+      clearInterval(statusTimer);
       socketInstance.disconnect();
     };
   }, []);

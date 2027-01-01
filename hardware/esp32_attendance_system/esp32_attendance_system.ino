@@ -1,10 +1,8 @@
 
-
-
 /**********************************************************************************
  * SMART BIOMETRIC ATTENDANCE & PAYROLL MANAGEMENT SYSTEM
  * Production-Ready ESP32 Firmware
- * 
+ *
  * Target Hardware:
  *   - ESP32 DevKit V1 (30-pin / 38-pin)
  *   - R307 / AS608 Optical Fingerprint Sensor (UART2)
@@ -12,7 +10,7 @@
  *   - Green Status LED
  *   - Red Status LED
  *   - Active Buzzer (5V / 3.3V)
- * 
+ *
  * Features:
  *   - Automatic WiFi connection with watchdog & reconnect
  *   - Periodic device health heartbeat to backend
@@ -23,44 +21,46 @@
  *   - Robust JSON parsing and error handling
  **********************************************************************************/
 
-#include <WiFi.h>
-#include <HTTPClient.h>
-#include <Wire.h>
-#include <LiquidCrystal_I2C.h>
 #include <Adafruit_Fingerprint.h>
 #include <ArduinoJson.h>
+#include <HTTPClient.h>
+#include <LiquidCrystal_I2C.h>
 #include <Preferences.h>
+#include <WiFi.h>
+#include <WiFiClientSecure.h>
+#include <Wire.h>
 
 // ==============================================================================
 // 1. PIN CONFIGURATIONS
 // ==============================================================================
-#define PIN_GREEN_LED   18    // GPIO 18 -> Green LED (via 220Ω resistor)
-#define PIN_RED_LED     19    // GPIO 19 -> Red LED (via 220Ω resistor)
-#define PIN_BUZZER      5     // GPIO 5  -> Active Buzzer (+)
-#define PIN_BTN_ENTER   14    // GPIO 14 -> Button 1: ENTER / Check-In (to GND)
-#define PIN_BTN_LEAVE   27    // GPIO 27 -> Button 2: LEAVING / Check-Out (to GND)
+#define PIN_GREEN_LED 18 // GPIO 18 -> Green LED (via 220Ω resistor)
+#define PIN_RED_LED 19   // GPIO 19 -> Red LED (via 220Ω resistor)
+#define PIN_BUZZER 5     // GPIO 5  -> Active Buzzer (+)
+#define PIN_BTN_ENTER 14 // GPIO 14 -> Button 1: ENTER / Check-In (to GND)
+#define PIN_BTN_LEAVE 27 // GPIO 27 -> Button 2: LEAVING / Check-Out (to GND)
 
 // Optical Fingerprint Sensor UART2 Pins
-#define FINGERPRINT_RX  16    // ESP32 RX2 (connect to Sensor TX - Yellow/White)
-#define FINGERPRINT_TX  17    // ESP32 TX2 (connect to Sensor RX - Green)
+#define FINGERPRINT_RX 16 // ESP32 RX2 (connect to Sensor TX - Yellow/White)
+#define FINGERPRINT_TX 17 // ESP32 TX2 (connect to Sensor RX - Green)
 
 // I2C Pins for LCD
-#define I2C_SDA         21    // ESP32 SDA
-#define I2C_SCL         22    // ESP32 SCL
-#define LCD_I2C_ADDR    0x27  // Change to 0x3F if 0x27 does not respond
+#define I2C_SDA 21        // ESP32 SDA
+#define I2C_SCL 22        // ESP32 SCL
+#define LCD_I2C_ADDR 0x27 // Change to 0x3F if 0x27 does not respond
 
 // ==============================================================================
 // 2. NETWORK & BACKEND CONFIGURATION (Can be updated remotely from Website!)
 // ==============================================================================
-const char* DEFAULT_WIFI_SSID     = "Gokul";
-const char* DEFAULT_WIFI_PASSWORD = "123456789";
-const char* DEFAULT_BACKEND_URL   = "http://172.23.126.175:5000";
+const char *DEFAULT_WIFI_SSID = "Gokul";
+const char *DEFAULT_WIFI_PASSWORD = "123456789";
+const char *DEFAULT_BACKEND_URL = "https://attendance-api-ievc.onrender.com";
 
 // Hardware Security API Key (Must match HARDWARE_API_KEY in backend .env)
-const char* DEVICE_API_KEY   = "esp32_biometric_device_secret_2026";
+const char *DEVICE_API_KEY = "esp32_biometric_device_secret_2026";
+const char *DEVICE_ID = "ESP32-JUICYHUT-01";
 
 // Firmware Version
-const char* FIRMWARE_VER     = "1.1.0-OTA";
+const char *FIRMWARE_VER = "2.1.0-PROD";
 
 // Dynamic runtime credentials loaded from ESP32 NVS Flash
 Preferences preferences;
@@ -77,9 +77,16 @@ Adafruit_Fingerprint finger = Adafruit_Fingerprint(&mySerial);
 
 // State tracking variables
 unsigned long lastPingTime = 0;
-const unsigned long PING_INTERVAL = 25000; // Ping backend every 25 seconds
+const unsigned long PING_INTERVAL = 15000; // Poll backend every 15 seconds
+const unsigned long RETRY_INTERVAL_MS =
+    5000; // Retry in 5 seconds if backend unreachable
+const uint16_t HTTP_TIMEOUT_MS = 10000; // 10 second HTTP timeout
+unsigned long currentPollInterval = PING_INTERVAL;
+bool wifiWasConnected = false;
+unsigned long lastWifiRetryMs = 0;
 bool sensorOnline = false;
-String currentMode = "CHECK_IN"; // "CHECK_IN" (Button 1) or "CHECK_OUT" (Button 2)
+String currentMode =
+    "CHECK_IN"; // "CHECK_IN" (Button 1) or "CHECK_OUT" (Button 2)
 
 // Function Declarations
 void loadNetworkConfig();
@@ -90,9 +97,10 @@ void connectWiFi();
 void checkWiFiConnection();
 void sendHeartbeat();
 void handleAttendancePunch(uint16_t fingerprintId);
-void handleEnrollmentMode(uint16_t targetSlot, const char* empId, const char* empName);
+void handleEnrollmentMode(uint16_t targetSlot, const char *empId,
+                          const char *empName);
 uint8_t enrollFingerprint(uint16_t id);
-void displayMessage(const char* line1, const char* line2, uint16_t delayMs = 0);
+void displayMessage(const char *line1, const char *line2, uint16_t delayMs = 0);
 void soundBuzzer(uint8_t beeps, uint16_t durationMs = 100);
 void setLed(bool greenState, bool redState);
 
@@ -116,11 +124,13 @@ void setup() {
   delay(100);
   if (finger.verifyPassword()) {
     sensorOnline = true;
-    Serial.println("[Sensor] R307 / AS608 Fingerprint Sensor Detected Successfully!");
+    Serial.println(
+        "[Sensor] R307 / AS608 Fingerprint Sensor Detected Successfully!");
     displayMessage("Biometric Sensor", "Ready & Online", 1500);
   } else {
     sensorOnline = false;
-    Serial.println("[Sensor ERROR] Fingerprint sensor NOT detected! Check wiring.");
+    Serial.println(
+        "[Sensor ERROR] Fingerprint sensor NOT detected! Check wiring.");
     displayMessage("Sensor Error!", "Check Wiring", 2000);
   }
 
@@ -135,7 +145,8 @@ void loop() {
   checkButtons();
 
   // Periodic heartbeat / check for remote enrollment command
-  if (millis() - lastPingTime > PING_INTERVAL) {
+  if (WiFi.status() == WL_CONNECTED &&
+      (lastPingTime == 0 || millis() - lastPingTime >= currentPollInterval)) {
     lastPingTime = millis();
     sendHeartbeat();
   }
@@ -180,7 +191,8 @@ void loop() {
   // Search database for matching fingerprint
   p = finger.fingerFastSearch();
   if (p == FINGERPRINT_OK) {
-    Serial.printf("[Scan] Fingerprint Matched! ID #%d (Confidence: %d)\n", finger.fingerID, finger.confidence);
+    Serial.printf("[Scan] Fingerprint Matched! ID #%d (Confidence: %d)\n",
+                  finger.fingerID, finger.confidence);
     handleAttendancePunch(finger.fingerID);
   } else if (p == FINGERPRINT_NOTFOUND) {
     Serial.println("[Scan] Fingerprint not recognized!");
@@ -206,60 +218,186 @@ void loop() {
 }
 
 // ==============================================================================
+// HTTPS / HTTP REQUEST HELPERS (10s TIMEOUT + RETRY)
+// ==============================================================================
+bool beginHttpRequest(HTTPClient &http, WiFiClientSecure &secureClient,
+                      WiFiClient &plainClient, const String &url) {
+  http.setTimeout(HTTP_TIMEOUT_MS);
+  if (url.startsWith("https://")) {
+    secureClient.setInsecure(); // Allow Render TLS without bundled root CA
+    return http.begin(secureClient, url);
+  }
+  return http.begin(plainClient, url);
+}
+
+int postJsonWithRetry(const String &endpoint, const String &body,
+                      String &responseOut, uint8_t maxAttempts = 2) {
+  responseOut = "";
+  for (uint8_t attempt = 1; attempt <= maxAttempts; attempt++) {
+    // Allocate TLS client on heap to prevent loopTask stack overflow
+    // (InstrFetchProhibited)
+    WiFiClientSecure *secureClient = nullptr;
+    WiFiClient *plainClient = nullptr;
+    int httpCode = -1;
+
+    {
+      // HTTPClient MUST be inside this inner scope so ~HTTPClient() runs BEFORE delete secureClient
+      HTTPClient http;
+      bool begun = false;
+
+      Serial.println("Sending request...");
+      http.setTimeout(HTTP_TIMEOUT_MS);
+      http.setReuse(false);
+
+      if (endpoint.startsWith("https://")) {
+        secureClient = new WiFiClientSecure();
+        if (secureClient != nullptr) {
+          secureClient->setInsecure(); // Allow Render TLS without bundled root CA
+          begun = http.begin(*secureClient, endpoint);
+        }
+      } else {
+        plainClient = new WiFiClient();
+        if (plainClient != nullptr) {
+          begun = http.begin(*plainClient, endpoint);
+        }
+      }
+
+      if (begun) {
+        http.addHeader("Content-Type", "application/json");
+        http.addHeader("x-api-key", DEVICE_API_KEY);
+        http.addHeader("x-device-id", DEVICE_ID);
+
+        httpCode = http.POST(body);
+        Serial.printf("HTTP Status: %d\n", httpCode);
+
+        if (httpCode > 0) {
+          responseOut = http.getString();
+          Serial.print("Response: ");
+          Serial.println(responseOut);
+        } else {
+          Serial.println("Backend unreachable.");
+        }
+        http.end();
+      } else {
+        Serial.println("HTTP Status: -1");
+        Serial.println("Backend unreachable.");
+        http.end();
+      }
+    } // <--- ~HTTPClient() runs safely here while secureClient/plainClient are still valid!
+
+    if (secureClient != nullptr) {
+      secureClient->stop();
+      delete secureClient;
+      secureClient = nullptr;
+    }
+    if (plainClient != nullptr) {
+      plainClient->stop();
+      delete plainClient;
+      plainClient = nullptr;
+    }
+
+    if (httpCode > 0) {
+      return httpCode;
+    }
+
+    if (attempt < maxAttempts) {
+      delay(250);
+    }
+  }
+  return -1;
+}
+
+// ==============================================================================
 // ATTENDANCE PUNCH HANDLER
 // ==============================================================================
 void handleAttendancePunch(uint16_t fingerprintId) {
   if (WiFi.status() != WL_CONNECTED) {
     displayMessage("WiFi Offline!", "Cannot Submit", 2000);
     soundBuzzer(3, 100);
-    displayMessage("Place Finger...", "Apex Solutions");
+    showReadyScreen();
     return;
   }
 
   displayMessage("Verifying...", "Sending Record");
 
-  HTTPClient http;
   String endpoint = backendBaseUrl + "/api/attendance/biometric";
-  http.begin(endpoint);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("x-api-key", DEVICE_API_KEY);
-  http.setTimeout(4000);
 
-  StaticJsonDocument<192> doc;
+  DynamicJsonDocument doc(256);
   doc["fingerprint_id"] = fingerprintId;
   doc["mode"] = currentMode;
   String requestBody;
   serializeJson(doc, requestBody);
 
-  int httpCode = http.POST(requestBody);
-  String response = http.getString();
-  http.end();
-
-  Serial.printf("[HTTP] POST %s (Mode: %s) -> Code %d\n", endpoint.c_str(), currentMode.c_str(), httpCode);
-  Serial.println("[HTTP Response] " + response);
+  String response = "";
+  int httpCode = postJsonWithRetry(endpoint, requestBody, response, 2);
 
   if (httpCode == 200 || httpCode == 201) {
     // Immediate Green LED + 1 crisp beep!
     setLed(true, false);
     soundBuzzer(1, 120);
 
-    StaticJsonDocument<512> resDoc;
+    Serial.println("[JSON] Parsing attendance response...");
+    DynamicJsonDocument resDoc(1024);
     DeserializationError error = deserializeJson(resDoc, response);
 
-    if (!error && resDoc["success"]) {
-      const char* empName = resDoc["employee"]["name"] | "Employee";
-      const char* action  = resDoc["action"] | "CHECK_IN";
-      const char* timeStr = resDoc["time"] | "";
-      bool isLate         = resDoc["attendance"]["is_late"] | false;
+    if (error) {
+      Serial.printf("[JSON] Parse error: %s\n", error.c_str());
+      displayMessage("Verified", "Saved to Cloud", 700);
+    } else if (!resDoc.is<JsonObject>()) {
+      Serial.println("[JSON] Root is not a JSON object.");
+      displayMessage("Verified", "Saved to Cloud", 700);
+    } else if (resDoc.containsKey("success") && !resDoc["success"].isNull() &&
+               resDoc["success"].as<bool>()) {
+      const char *empName = "Employee";
+      if (resDoc.containsKey("employee") && !resDoc["employee"].isNull() &&
+          resDoc["employee"].is<JsonObject>()) {
+        JsonObject empObj = resDoc["employee"].as<JsonObject>();
+        if (empObj.containsKey("name") && !empObj["name"].isNull()) {
+          const char *rawName = empObj["name"].as<const char *>();
+          if (rawName != nullptr && strlen(rawName) > 0) {
+            empName = rawName;
+          }
+        }
+      }
+
+      const char *action = "CHECK_IN";
+      if (resDoc.containsKey("action") && !resDoc["action"].isNull()) {
+        const char *rawAction = resDoc["action"].as<const char *>();
+        if (rawAction != nullptr && strlen(rawAction) > 0) {
+          action = rawAction;
+        }
+      }
+
+      const char *timeStr = "";
+      if (resDoc.containsKey("time") && !resDoc["time"].isNull()) {
+        const char *rawTime = resDoc["time"].as<const char *>();
+        if (rawTime != nullptr) {
+          timeStr = rawTime;
+        }
+      }
+
+      bool isLate = false;
+      if (resDoc.containsKey("attendance") && !resDoc["attendance"].isNull() &&
+          resDoc["attendance"].is<JsonObject>()) {
+        JsonObject attObj = resDoc["attendance"].as<JsonObject>();
+        if (attObj.containsKey("is_late") && !attObj["is_late"].isNull()) {
+          isLate = attObj["is_late"].as<bool>();
+        }
+      }
 
       char line1[17];
       char line2[17];
       snprintf(line1, sizeof(line1), "%s", empName);
 
       if (strcmp(action, "CHECK_IN") == 0) {
-        snprintf(line2, sizeof(line2), "IN: %s %s", timeStr, isLate ? "LATE" : "OK");
+        snprintf(line2, sizeof(line2), "IN: %s %s", timeStr,
+                 isLate ? "LATE" : "OK");
       } else {
-        float hours = resDoc["working_hours"] | 0.0;
+        float hours = 0.0f;
+        if (resDoc.containsKey("working_hours") &&
+            !resDoc["working_hours"].isNull()) {
+          hours = resDoc["working_hours"].as<float>();
+        }
         snprintf(line2, sizeof(line2), "OUT: %s (%.1fh)", timeStr, hours);
       }
 
@@ -273,7 +411,8 @@ void handleAttendancePunch(uint16_t fingerprintId) {
   } else if (httpCode == 400 || httpCode == 404 || httpCode == 403) {
     setLed(false, true);
     soundBuzzer(httpCode == 400 ? 2 : 3, 90);
-    displayMessage(httpCode == 400 ? "Action Blocked!" : "Access Denied", "Check Mode/Staff", 900);
+    displayMessage(httpCode == 400 ? "Action Blocked!" : "Access Denied",
+                   "Check Mode/Staff", 900);
     setLed(false, false);
   } else {
     setLed(false, true);
@@ -291,84 +430,162 @@ void handleAttendancePunch(uint16_t fingerprintId) {
 // HEARTBEAT & REMOTE ENROLLMENT DISCOVERY
 // ==============================================================================
 void sendHeartbeat() {
-  if (WiFi.status() != WL_CONNECTED) return;
+  if (WiFi.status() != WL_CONNECTED)
+    return;
 
-  HTTPClient http;
   String endpoint = backendBaseUrl + "/api/hardware/ping";
-  http.begin(endpoint);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("x-api-key", DEVICE_API_KEY);
-  http.setTimeout(5000);
 
   StaticJsonDocument<256> doc;
-  doc["ip"]        = WiFi.localIP().toString();
-  doc["rssi"]      = WiFi.RSSI();
+  doc["device_id"] = DEVICE_ID;
+  doc["ip"] = WiFi.localIP().toString();
+  doc["rssi"] = WiFi.RSSI();
   doc["sensor_ok"] = sensorOnline;
   doc["free_heap"] = ESP.getFreeHeap();
-  doc["version"]   = FIRMWARE_VER;
+  doc["version"] = FIRMWARE_VER;
 
   String body;
   serializeJson(doc, body);
-  int httpCode = http.POST(body);
+
+  String res = "";
+  int httpCode = postJsonWithRetry(endpoint, body, res, 2);
 
   if (httpCode == 200) {
-    String res = http.getString();
-    StaticJsonDocument<512> resDoc;
+    currentPollInterval = PING_INTERVAL;
+    Serial.println("Polling successful.");
+
+    if (res.length() == 0) {
+      Serial.println("[JSON] Empty response body.");
+      return;
+    }
+
+    Serial.println("[JSON] Parsing heartbeat response...");
+    DynamicJsonDocument resDoc(1024);
     DeserializationError err = deserializeJson(resDoc, res);
 
-    // Check if the backend pushed updated WiFi / Server IP from Website Settings
-    if (!err && resDoc.containsKey("configUpdate") && !resDoc["configUpdate"].isNull()) {
-      const char* newSsid   = resDoc["configUpdate"]["wifi_ssid"] | "";
-      const char* newPass   = resDoc["configUpdate"]["wifi_password"] | "";
-      const char* newServer = resDoc["configUpdate"]["server_url"] | "";
+    if (err) {
+      Serial.printf("[JSON] Parse error: %s\n", err.c_str());
+      return;
+    }
+    Serial.println("[JSON] Deserialization OK.");
 
-      if (strlen(newSsid) > 0 && strlen(newServer) > 0) {
-        Serial.println("[OTA Config] Received new WiFi & Server IP from Website!");
+    if (!resDoc.is<JsonObject>()) {
+      Serial.println("[JSON] Root is not a JSON object.");
+      return;
+    }
+
+    bool apiSuccess = false;
+    if (resDoc.containsKey("success") && !resDoc["success"].isNull()) {
+      apiSuccess = resDoc["success"].as<bool>();
+    }
+    Serial.printf("[JSON] success = %s\n", apiSuccess ? "true" : "false");
+
+    // Check if the backend pushed updated WiFi / Server IP from Website
+    // Settings
+    Serial.println("[JSON] Checking configUpdate...");
+    if (resDoc.containsKey("configUpdate") &&
+        !resDoc["configUpdate"].isNull() &&
+        resDoc["configUpdate"].is<JsonObject>()) {
+      JsonObject cfg = resDoc["configUpdate"].as<JsonObject>();
+      const char *newSsid =
+          (cfg.containsKey("wifi_ssid") && !cfg["wifi_ssid"].isNull())
+              ? cfg["wifi_ssid"].as<const char *>()
+              : nullptr;
+      const char *newPass =
+          (cfg.containsKey("wifi_password") && !cfg["wifi_password"].isNull())
+              ? cfg["wifi_password"].as<const char *>()
+              : "";
+      const char *newServer =
+          (cfg.containsKey("server_url") && !cfg["server_url"].isNull())
+              ? cfg["server_url"].as<const char *>()
+              : nullptr;
+
+      if (newSsid != nullptr && strlen(newSsid) > 0 && newServer != nullptr &&
+          strlen(newServer) > 0) {
+        Serial.println(
+            "[OTA Config] Received new WiFi & Server IP from Website!");
         preferences.begin("biosmart", false);
         preferences.putString("ssid", newSsid);
-        preferences.putString("pass", newPass);
+        preferences.putString("pass", newPass != nullptr ? newPass : "");
         preferences.putString("url", newServer);
         preferences.end();
 
         displayMessage("Config Updated!", "Rebooting ESP32", 2000);
         soundBuzzer(2, 100);
-        http.end();
         ESP.restart();
+      } else {
+        Serial.println("[JSON] configUpdate missing wifi_ssid or server_url.");
       }
+    } else {
+      Serial.println("[JSON] No configUpdate.");
     }
 
     // Check if the backend has sent a pending enrollment command
-    if (!err && resDoc.containsKey("pendingEnrollment") && !resDoc["pendingEnrollment"].isNull()) {
-      uint16_t targetSlot = resDoc["pendingEnrollment"]["fingerprintId"] | 0;
-      const char* empName = resDoc["pendingEnrollment"]["employeeName"] | "New Employee";
-      const char* empId   = resDoc["pendingEnrollment"]["employeeId"] | "";
-
-      if (targetSlot > 0) {
-        Serial.printf("[Enrollment Triggered] Slot: %d, Name: %s\n", targetSlot, empName);
-        handleEnrollmentMode(targetSlot, empId, empName);
+    Serial.println("[JSON] Checking pendingEnrollment...");
+    if (resDoc.containsKey("pendingEnrollment") &&
+        !resDoc["pendingEnrollment"].isNull() &&
+        resDoc["pendingEnrollment"].is<JsonObject>()) {
+      JsonObject enrollObj = resDoc["pendingEnrollment"].as<JsonObject>();
+      uint16_t targetSlot = 0;
+      if (enrollObj.containsKey("fingerprintId") &&
+          !enrollObj["fingerprintId"].isNull()) {
+        targetSlot = enrollObj["fingerprintId"].as<uint16_t>();
       }
+
+      const char *empName = "New Employee";
+      if (enrollObj.containsKey("employeeName") &&
+          !enrollObj["employeeName"].isNull()) {
+        const char *rawName = enrollObj["employeeName"].as<const char *>();
+        if (rawName != nullptr && strlen(rawName) > 0) {
+          empName = rawName;
+        }
+      }
+
+      const char *empId = "";
+      if (enrollObj.containsKey("employeeId") &&
+          !enrollObj["employeeId"].isNull()) {
+        const char *rawId = enrollObj["employeeId"].as<const char *>();
+        if (rawId != nullptr) {
+          empId = rawId;
+        }
+      }
+
+      Serial.printf("[JSON] pendingEnrollment found -> Slot: %u, Name: %s\n",
+                    targetSlot, empName);
+      if (targetSlot > 0) {
+        Serial.printf("[Enrollment Triggered] Slot: %d, Name: %s\n", targetSlot,
+                      empName);
+        handleEnrollmentMode(targetSlot, empId, empName);
+      } else {
+        Serial.println(
+            "[JSON] Ignoring pendingEnrollment with invalid slot 0.");
+      }
+    } else {
+      Serial.println("No pending enrollment.");
     }
+  } else if (httpCode <= 0) {
+    currentPollInterval = RETRY_INTERVAL_MS;
+    Serial.println("Retrying in 5 seconds.");
   }
-  http.end();
 }
 
 // ==============================================================================
 // FINGERPRINT ENROLLMENT MODE
 // ==============================================================================
-void handleEnrollmentMode(uint16_t targetSlot, const char* empId, const char* empName) {
-  displayMessage("ENROLL MODE", empName, 1500);
+void handleEnrollmentMode(uint16_t targetSlot, const char *empId,
+                          const char *empName) {
+  const char *safeEmpName =
+      (empName != nullptr && strlen(empName) > 0) ? empName : "New Employee";
+  const char *safeEmpId = (empId != nullptr) ? empId : "";
+
+  displayMessage("ENROLL MODE", safeEmpName, 1500);
   soundBuzzer(2, 80);
 
   uint8_t result = enrollFingerprint(targetSlot);
 
-  HTTPClient http;
   String endpoint = backendBaseUrl + "/api/hardware/enroll/complete";
-  http.begin(endpoint);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("x-api-key", DEVICE_API_KEY);
 
-  StaticJsonDocument<256> doc;
-  doc["employee_id"]    = empId;
+  DynamicJsonDocument doc(256);
+  doc["employee_id"] = safeEmpId;
   doc["fingerprint_id"] = targetSlot;
 
   if (result == FINGERPRINT_OK) {
@@ -389,10 +606,10 @@ void handleEnrollmentMode(uint16_t targetSlot, const char* empId, const char* em
 
   String body;
   serializeJson(doc, body);
-  http.POST(body);
-  http.end();
+  String res = "";
+  postJsonWithRetry(endpoint, body, res, 2);
 
-  displayMessage("Place Finger...", "Apex Solutions");
+  showReadyScreen();
 }
 
 uint8_t enrollFingerprint(uint16_t id) {
@@ -403,12 +620,14 @@ uint8_t enrollFingerprint(uint16_t id) {
   unsigned long timeout = millis() + 20000;
   while (p != FINGERPRINT_OK) {
     p = finger.getImage();
-    if (millis() > timeout) return FINGERPRINT_TIMEOUT;
+    if (millis() > timeout)
+      return FINGERPRINT_TIMEOUT;
     delay(50);
   }
 
   p = finger.image2Tz(1);
-  if (p != FINGERPRINT_OK) return p;
+  if (p != FINGERPRINT_OK)
+    return p;
 
   soundBuzzer(1, 100);
   displayMessage("Remove Finger", "Wait a moment...");
@@ -426,17 +645,20 @@ uint8_t enrollFingerprint(uint16_t id) {
   timeout = millis() + 20000;
   while (p != FINGERPRINT_OK) {
     p = finger.getImage();
-    if (millis() > timeout) return FINGERPRINT_TIMEOUT;
+    if (millis() > timeout)
+      return FINGERPRINT_TIMEOUT;
     delay(50);
   }
 
   p = finger.image2Tz(2);
-  if (p != FINGERPRINT_OK) return p;
+  if (p != FINGERPRINT_OK)
+    return p;
 
   // Create model from both samples
   displayMessage("Creating Model", "Processing...");
   p = finger.createModel();
-  if (p != FINGERPRINT_OK) return p;
+  if (p != FINGERPRINT_OK)
+    return p;
 
   // Store in sensor flash memory
   p = finger.storeModel(id);
@@ -447,12 +669,23 @@ uint8_t enrollFingerprint(uint16_t id) {
 // HARDWARE INITIALIZATION & UTILITIES
 // ==============================================================================
 void loadNetworkConfig() {
-  preferences.begin("biosmart", true);
-  wifiSSID       = preferences.getString("ssid", DEFAULT_WIFI_SSID);
-  wifiPassword   = preferences.getString("pass", DEFAULT_WIFI_PASSWORD);
+  preferences.begin("biosmart", false);
+  wifiSSID = preferences.getString("ssid", DEFAULT_WIFI_SSID);
+  wifiPassword = preferences.getString("pass", DEFAULT_WIFI_PASSWORD);
   backendBaseUrl = preferences.getString("url", DEFAULT_BACKEND_URL);
+
+  // Auto-migrate stale local development URLs saved in NVS to production Render
+  // URL
+  if (backendBaseUrl.length() == 0 || backendBaseUrl.indexOf("172.23.") >= 0 ||
+      backendBaseUrl.indexOf("localhost") >= 0 ||
+      backendBaseUrl.indexOf("127.0.0.1") >= 0 ||
+      backendBaseUrl.indexOf(":5000") >= 0) {
+    backendBaseUrl = DEFAULT_BACKEND_URL;
+    preferences.putString("url", backendBaseUrl);
+  }
   preferences.end();
-  Serial.printf("[Config] SSID: %s | Server: %s\n", wifiSSID.c_str(), backendBaseUrl.c_str());
+  Serial.printf("[Config] SSID: %s | Server: %s\n", wifiSSID.c_str(),
+                backendBaseUrl.c_str());
 }
 
 void initHardware() {
@@ -492,7 +725,8 @@ void checkButtons() {
       soundBuzzer(1, 80);
       setLed(false, false);
       showReadyScreen();
-      while (digitalRead(PIN_BTN_ENTER) == LOW) delay(10);
+      while (digitalRead(PIN_BTN_ENTER) == LOW)
+        delay(10);
     }
   }
 
@@ -505,7 +739,8 @@ void checkButtons() {
       soundBuzzer(2, 80);
       setLed(false, false);
       showReadyScreen();
-      while (digitalRead(PIN_BTN_LEAVE) == LOW) delay(10);
+      while (digitalRead(PIN_BTN_LEAVE) == LOW)
+        delay(10);
     }
   }
 }
@@ -525,28 +760,60 @@ void connectWiFi() {
   }
 
   if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n[WiFi] Connected Successfully!");
-    Serial.printf("[WiFi] IP Address: %s\n", WiFi.localIP().toString().c_str());
+    wifiWasConnected = true;
+    Serial.println();
+    Serial.println("========================");
+    Serial.println("WiFi Connected");
+    Serial.printf("IP: %s\n", WiFi.localIP().toString().c_str());
+    Serial.printf("Backend: %s\n", backendBaseUrl.c_str());
+    Serial.printf("Device ID: %s\n", DEVICE_ID);
+    Serial.println("Polling...");
+    Serial.println("========================");
     displayMessage("WiFi Connected!", WiFi.localIP().toString().c_str(), 1500);
   } else {
+    wifiWasConnected = false;
     Serial.println("\n[WiFi] Connection Failed! Will retry in background.");
     displayMessage("WiFi Failed!", "Retrying...", 1500);
   }
 }
 
 void checkWiFiConnection() {
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("[WiFi] Lost connection! Reconnecting...");
-    WiFi.disconnect();
-    WiFi.reconnect();
+  if (WiFi.status() == WL_CONNECTED) {
+    if (!wifiWasConnected) {
+      wifiWasConnected = true;
+      Serial.println("WiFi Reconnected");
+      Serial.println("========================");
+      Serial.println("WiFi Connected");
+      Serial.printf("IP: %s\n", WiFi.localIP().toString().c_str());
+      Serial.printf("Backend: %s\n", backendBaseUrl.c_str());
+      Serial.printf("Device ID: %s\n", DEVICE_ID);
+      Serial.println("Polling...");
+      Serial.println("========================");
+      lastPingTime = 0; // Resume polling immediately
+    }
+    return;
+  }
+
+  if (wifiWasConnected) {
+    wifiWasConnected = false;
+    Serial.println("[WiFi] Lost connection...");
+  }
+
+  if (millis() - lastWifiRetryMs >= RETRY_INTERVAL_MS) {
+    lastWifiRetryMs = millis();
+    Serial.println("Reconnecting...");
+    WiFi.disconnect(false, false);
+    WiFi.begin(wifiSSID.c_str(), wifiPassword.c_str());
   }
 }
 
-void displayMessage(const char* line1, const char* line2, uint16_t delayMs) {
+void displayMessage(const char *line1, const char *line2, uint16_t delayMs) {
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print(line1);
-  if (line2 && strlen(line2) > 0) {
+  if (line1 != nullptr) {
+    lcd.print(line1);
+  }
+  if (line2 != nullptr && strlen(line2) > 0) {
     lcd.setCursor(0, 1);
     lcd.print(line2);
   }

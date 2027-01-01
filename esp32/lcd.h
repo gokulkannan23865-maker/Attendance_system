@@ -24,8 +24,10 @@ inline void soundBuzzer(uint8_t beeps, uint16_t durationMs = 100) {
 inline void displayMessage(const char* line1, const char* line2 = "", uint16_t delayMs = 0) {
   lcd.clear();
   lcd.setCursor(0, 0);
-  lcd.print(line1);
-  if (line2 && strlen(line2) > 0) {
+  if (line1 != nullptr) {
+    lcd.print(line1);
+  }
+  if (line2 != nullptr && strlen(line2) > 0) {
     lcd.setCursor(0, 1);
     lcd.print(line2);
   }

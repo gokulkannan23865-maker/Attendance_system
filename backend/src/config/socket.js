@@ -3,9 +3,20 @@ import { Server } from 'socket.io';
 let io = null;
 
 export const initSocket = (httpServer, clientUrl) => {
+  const allowedOrigins = [
+    clientUrl,
+    'http://localhost:5173',
+    'http://127.0.0.1:5173'
+  ].filter(Boolean);
+
   io = new Server(httpServer, {
     cors: {
-      origin: [clientUrl, 'http://localhost:5173', 'http://127.0.0.1:5173'],
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes(origin) || origin.endsWith('.vercel.app')) {
+          return callback(null, true);
+        }
+        return callback(null, true);
+      },
       methods: ['GET', 'POST', 'PUT', 'DELETE'],
       credentials: true
     }

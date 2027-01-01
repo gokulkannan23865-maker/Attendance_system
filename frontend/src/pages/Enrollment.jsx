@@ -74,6 +74,37 @@ export default function Enrollment() {
     }
   }, [enrollmentStatus]);
 
+  // Fallback HTTP polling while an enrollment is active (in case Socket.IO reconnects)
+  useEffect(() => {
+    if (!enrollmentState.active) return;
+
+    const timer = setInterval(async () => {
+      try {
+        const res = await api.get('/hardware/enroll/status');
+        const st = res.data?.enrollment;
+        if (!st) return;
+
+        if (!st.active && (st.stage === 'success' || st.stage === 'failed' || st.stage === 'cancelled')) {
+          setEnrollmentState({
+            active: false,
+            stage: st.stage,
+            message: st.message || ''
+          });
+          if (st.stage === 'success') {
+            toast.success(st.message || 'Fingerprint enrolled successfully!');
+            loadData();
+          } else if (st.stage === 'failed') {
+            toast.error(st.message || 'Enrollment failed');
+          }
+        }
+      } catch {
+        // Ignore transient polling errors
+      }
+    }, 2000);
+
+    return () => clearInterval(timer);
+  }, [enrollmentState.active]);
+
   const handleStartEnrollment = async (e) => {
     e.preventDefault();
     if (!selectedEmpId || !fingerprintSlot) {

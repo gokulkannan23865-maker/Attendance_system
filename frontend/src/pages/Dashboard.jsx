@@ -186,104 +186,103 @@ export default function Dashboard() {
 
       {/* Daily Attendance Trend (Stacked Bar Chart) */}
       <div className="glass-card rounded-3xl p-6 bg-white/90 dark:bg-stone-900/85 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div>
-              <h3 className="text-base font-bold text-stone-800 dark:text-white">
-                Daily Attendance Trend
-              </h3>
-              <p className="text-xs text-stone-400">
-                Punches over the past 7 days (Present, Late, Half Day, Absent)
-              </p>
-            </div>
-            <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-300 border border-amber-200/50 dark:border-amber-700/40">
-              Last 7 Days
-            </span>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h3 className="text-base font-bold text-stone-800 dark:text-white">
+              Daily Attendance Trend
+            </h3>
+            <p className="text-xs text-stone-400">
+              Punches over the past 7 days (Present, Late, Half Day, Absent)
+            </p>
           </div>
+          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-300 border border-amber-200/50 dark:border-amber-700/40">
+            Last 7 Days
+          </span>
+        </div>
 
-          <AttendanceChart dailyData={charts?.dailyTrend || []} />
+        <AttendanceChart dailyData={charts?.dailyTrend || []} />
       </div>
 
       {/* Lower Row: Recent Attendance Feed */}
       <div className="glass-card rounded-3xl p-6 bg-white/90 dark:bg-stone-900/85 backdrop-blur-xl border border-stone-200/80 dark:border-stone-800 shadow-sm">
-          <div className="flex items-center justify-between mb-4">
-            <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
-              </span>
-              <div>
-                <h3 className="text-base font-bold text-stone-800 dark:text-white">
-                  Live Attendance Feed
-                </h3>
-                <p className="text-xs text-stone-400">Realtime punches streamed from ESP32</p>
-              </div>
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center gap-2">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+              <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+            </span>
+            <div>
+              <h3 className="text-base font-bold text-stone-800 dark:text-white">
+                Live Attendance Feed
+              </h3>
+              <p className="text-xs text-stone-400">Realtime punches streamed from ESP32</p>
             </div>
-
-            <Link
-              to="/attendance"
-              className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
-            >
-              View Full Log
-            </Link>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold rounded-xl">
-                <tr>
-                  <th className="px-4 py-3 rounded-l-xl">Employee</th>
-                  <th className="px-4 py-3">Check In</th>
-                  <th className="px-4 py-3">Check Out</th>
-                  <th className="px-4 py-3">Working Hours</th>
-                  <th className="px-4 py-3 rounded-r-xl">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
-                {recentAttendance && recentAttendance.length > 0 ? (
-                  recentAttendance.map((rec) => (
-                    <tr key={rec.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors">
-                      <td className="px-4 py-3.5">
-                        <div className="font-bold text-stone-800 dark:text-white">
-                          {rec.employees?.name || 'Staff Member'}
-                        </div>
-                        <div className="text-[11px] text-stone-400 font-mono">
-                          {rec.employee_id}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-stone-700 dark:text-stone-200">
-                        {rec.check_in ? new Date(rec.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
-                      </td>
-                      <td className="px-4 py-3.5 font-medium text-stone-700 dark:text-stone-200">
-                        {rec.check_out ? new Date(rec.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
-                      </td>
-                      <td className="px-4 py-3.5 font-semibold text-amber-600 dark:text-amber-400">
-                        {rec.working_hours ? `${rec.working_hours}h` : '-'}
-                      </td>
-                      <td className="px-4 py-3.5">
-                        <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                          rec.status === 'Present'
-                            ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
-                            : rec.status === 'Late'
-                            ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
-                            : rec.status === 'Half Day'
+          <Link
+            to="/attendance"
+            className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
+          >
+            View Full Log
+          </Link>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-stone-50 dark:bg-stone-800/60 text-stone-500 font-semibold rounded-xl">
+              <tr>
+                <th className="px-4 py-3 rounded-l-xl">Employee</th>
+                <th className="px-4 py-3">Check In</th>
+                <th className="px-4 py-3">Check Out</th>
+                <th className="px-4 py-3">Working Hours</th>
+                <th className="px-4 py-3 rounded-r-xl">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-stone-100 dark:divide-stone-800">
+              {recentAttendance && recentAttendance.length > 0 ? (
+                recentAttendance.map((rec) => (
+                  <tr key={rec.id} className="hover:bg-stone-50/60 dark:hover:bg-stone-800/40 transition-colors">
+                    <td className="px-4 py-3.5">
+                      <div className="font-bold text-stone-800 dark:text-white">
+                        {rec.employees?.name || 'Staff Member'}
+                      </div>
+                      <div className="text-[11px] text-stone-400 font-mono">
+                        {rec.employee_id}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-stone-700 dark:text-stone-200">
+                      {rec.check_in ? new Date(rec.check_in).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-stone-700 dark:text-stone-200">
+                      {rec.check_out ? new Date(rec.check_out).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '-'}
+                    </td>
+                    <td className="px-4 py-3.5 font-semibold text-amber-600 dark:text-amber-400">
+                      {rec.working_hours ? `${rec.working_hours}h` : '-'}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-bold ${rec.status === 'Present'
+                        ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400'
+                        : rec.status === 'Late'
+                          ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400'
+                          : rec.status === 'Half Day'
                             ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-400'
                             : 'bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-400'
                         }`}>
-                          {rec.status}
-                        </span>
-                      </td>
-                    </tr>
-                  ))
-                ) : (
-                  <tr>
-                    <td colSpan="5" className="text-center py-8 text-stone-400 text-xs">
-                      No attendance punches recorded yet today.
+                        {rec.status}
+                      </span>
                     </td>
                   </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan="5" className="text-center py-8 text-stone-400 text-xs">
+                    No attendance punches recorded yet today.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </motion.div>
   );
